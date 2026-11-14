@@ -1,7 +1,7 @@
 // The one place that knows sutomi's HTTP shape. Talks to the tasklists API and the Event Horizon
 // proxy with the API token (sutomi's requireAuth accepts `Authorization: Bearer <SUTOMI_API_TOKEN>`
 // as well as the passkey session cookie). Errors carry `status` so a tool can tell "no such list"
-// from "sutomi is down". Event Horizon calls land in the Default space (no X-EH-Space header).
+// from "sutomi is down". Event Horizon calls land in Alexander's real space, the seeded one (no X-EH-Space header).
 export function sutomiClient({ url, token, fetchImpl = fetch }) {
   const base = String(url).replace(/\/$/, '')
 

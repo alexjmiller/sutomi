@@ -1,5 +1,5 @@
 // Event Horizon — API client. Everything goes through sutomi's proxy (/api/eh) behind login.
-// The chosen space (Default = the real map, Test = a sandbox) travels as a header; the proxy
+// The chosen space ('default' = Alexander's real map, 'test' = a sandbox) travels as a header; the proxy
 // turns it into the right token.
 import { notifyUnauthorized } from '../../auth'
 

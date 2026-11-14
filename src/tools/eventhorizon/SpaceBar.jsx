@@ -1,8 +1,8 @@
-// Event Horizon — which space you're in. Default (the real map) just says hello; Test is labelled loudly.
+// Event Horizon — which space you're in. Alexander's own space (the real map, slug 'default') just says hello; Test is labelled loudly.
 import { useEffect, useState } from 'react'
 import * as api from './api'
 
-export const SPACE_LABEL = { default: 'Default', test: 'Test space' }
+export const SPACE_LABEL = { default: 'Alexander', test: 'Test space' }
 
 export function SpaceBar({ space, who: given }) {
   const [who, setWho] = useState(given || null)

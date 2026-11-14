@@ -7,7 +7,7 @@ import * as api from './api'
 import { fmtIsoDate, fmtShortIso, spellIso } from './time'
 import { SpaceBar } from './SpaceBar'
 
-// Sessions are keyed by space so an interview begun in Test can't be committed into Default.
+// Sessions are keyed by space so an interview begun in Test can't be committed into Alexander's real map.
 // A run of only what was put aside ("later") is its own session: `later:<script>`.
 const PREFIX = 'eh_interview:'
 const key = (space, id) => `${PREFIX}${space}:${id}`
