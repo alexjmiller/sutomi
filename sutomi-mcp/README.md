@@ -69,7 +69,12 @@ URL `https://sutomi.net/mcp`, header `Authorization: Bearer <SUTOMI_MCP_TOKEN>`.
 claude mcp add --transport http sutomi https://sutomi.net/mcp --header "Authorization: Bearer $TOKEN"
 ```
 
-Clients that insist on OAuth (rather than a static bearer) are not supported yet; the SDK has the pieces when that becomes worth doing.
+Clients that insist on OAuth rather than a static bearer (ChatGPT, claude.ai) are not supported
+here yet. For the **calendar** they do not need to be: Event Horizon's own MCP endpoint,
+`https://interview.eventhorizon.nexus/mcp`, speaks OAuth 2.1 since 2026-11-25 and ChatGPT is
+connected to it directly (see `docs/ASSISTANTS.md` in the event-horizon-nexus repo). If the
+tasklists ever need the same, that implementation (connector endpoints, client-document fetcher,
+substrate-side state) is the one to copy.
 
 ## Development
 
