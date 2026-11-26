@@ -11,7 +11,7 @@ import { shareHandler } from './server/share.js'
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const app = express()
 const PORT = process.env.PORT || 3000
-const DATA_DIR = join(__dirname, 'data')
+const DATA_DIR = process.env.SUTOMI_DATA_DIR || join(__dirname, 'data') // another folder for tests and throwaway servers
 const DATA_FILE = join(DATA_DIR, 'articles.json')
 // Sign-in is by passkey (server/auth.js). SUTOMI_PASSWORD only enrols the first one.
 const { router: authRoutes, requireAuth: auth, origins } = authRouter({

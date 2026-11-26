@@ -4,12 +4,13 @@ import Header from './components/Header'
 import Footer from './components/Footer'
 import Home from './pages/Home'
 import Login from './pages/Login'
+import Join from './pages/Join'
 import Dashboard from './pages/Dashboard'
 import ManageArticles from './pages/ManageArticles'
 import QrCreator from './tools/qr/QrCreator'
 import ThinkingMachine from './tools/thinking/ThinkingMachine'
 import EventHorizon from './tools/eventhorizon/EventHorizon'
-import Passkeys from './tools/passkeys/Passkeys'
+import Users from './tools/users/Users'
 import Tasklists from './tools/tasklists/Tasklists'
 import { me, logout } from './auth'
 import './App.css'
@@ -29,8 +30,10 @@ export default function App() {
       .catch(() => { if (!cancelled) remember(null) })
       .finally(() => { if (!cancelled) setChecked(true) })
     const forget = () => remember(null)
+    const renamed = (e) => remember({ name: e.detail.name }) // the users page saved your own name
     window.addEventListener('sutomi:unauthorized', forget)
-    return () => { cancelled = true; window.removeEventListener('sutomi:unauthorized', forget) }
+    window.addEventListener('sutomi:user', renamed)
+    return () => { cancelled = true; window.removeEventListener('sutomi:unauthorized', forget); window.removeEventListener('sutomi:user', renamed) }
   }, [])
 
   function remember(u) {
@@ -62,13 +65,15 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/article/:id" element={<Home />} />
           <Route path="/login" element={<Login user={user} onLogin={handleLogin} />} />
+          <Route path="/join/:token" element={<Join onLogin={handleLogin} />} />
           <Route path="/dashboard" element={gate(<Dashboard />)} />
           <Route path="/articles" element={gate(<ManageArticles />)} />
           <Route path="/tools/qr" element={gate(<QrCreator />)} />
           <Route path="/tools/thinking" element={gate(<ThinkingMachine />)} />
           <Route path="/tools/thinking/:id" element={gate(<ThinkingMachine />)} />
           <Route path="/tools/eventhorizon/*" element={gate(<EventHorizon />)} />
-          <Route path="/tools/passkeys" element={gate(<Passkeys />)} />
+          <Route path="/tools/users" element={gate(<Users />)} />
+          <Route path="/tools/passkeys" element={<Navigate to="/tools/users" replace />} />
           <Route path="/tools/tasklists" element={gate(<Tasklists />)} />
           <Route path="/tools/tasklists/:id" element={gate(<Tasklists />)} />
         </Routes>

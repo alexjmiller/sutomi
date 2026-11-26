@@ -1,3 +1,10 @@
+/* Shared tokens (Platen's tool pages refer to these; the values are sutomi's own) */
+:root {
+  --font-body: 'Alexabet5', monospace;
+  --muted: #46413d99;
+}
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
 .app {
   max-width: 1920px;
   min-height: 100vh;
@@ -339,6 +346,9 @@
   color: #d4532b;
   font-size: 16px;
 }
+
+.join-form { max-width: 560px; }
+.join-form .join-intro { font-size: 18px; margin: 0 0 16px; }
 
 .login-hint {
   color: #46413d99;

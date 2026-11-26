@@ -2,6 +2,10 @@
 
 Personal website and article platform by Alexander Miller. No cookies, no tracking, no popups.
 
+Since November 2026 the site runs the sutomi edition of **Platen**, the small publishing platform that grew out of it
+(`~/Projects/letstalkux`): passkey sign-in with named users and invitations, the article editor with markdown and image
+settings, and an image library, all under sutomi's own design and content.
+
 The site uses a custom handwriting font (Alexabet5) created from handwriting samples on a reMarkable tablet, processed through Glyphs.
 
 ## Stack

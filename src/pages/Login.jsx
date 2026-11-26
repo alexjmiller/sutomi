@@ -10,7 +10,7 @@ export default function Login({ user, onLogin }) {
   const navigate = useNavigate()
 
   // Already signed in: straight to the dashboard. (Done here, not as a <Navigate> on the route, so a
-  // sign-in that wants another page — the passkeys page after the bootstrap password — isn't overridden.)
+  // sign-in that wants another page — the users page after the bootstrap password — isn't overridden.)
   useEffect(() => { if (user) navigate('/dashboard', { replace: true }) }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -42,7 +42,7 @@ export default function Login({ user, onLogin }) {
     setBusy(true)
     try {
       const user = await loginWithPassword(password)
-      navigate('/tools/passkeys')
+      navigate('/tools/users') // first ever sign-in: go and enrol a passkey
       onLogin(user)
     } catch (err) {
       setError(err.message || 'wrong password')

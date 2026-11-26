@@ -77,3 +77,24 @@ export function deviceName() {
   const browser = /Firefox\//.test(ua) ? 'Firefox' : /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : ''
   return browser ? `${device} · ${browser}` : device
 }
+
+// --- Named users and invitations (from Platen) ---
+/** Your own name and email, kept on the passkey you are signed in with. */
+export const updateMe = (name, email) => request('/me', { method: 'PATCH', body: JSON.stringify({ name, email }) })
+export const listInvites = () => request('/invites')
+export const createInvite = (name, email) => post('/invites', { name, email })
+export const revokeInvite = (token) => request(`/invites/${encodeURIComponent(token)}`, { method: 'DELETE' })
+/** The users page: passkeys and invitations grouped by person. */
+export const listUsers = () => request('/users')
+/** Remove a person's access: all their passkeys and any unused invitation (not your own, never the last passkey). */
+export const removeUser = (email) => request(`/users/${encodeURIComponent(email)}`, { method: 'DELETE' })
+/** What an invitation link leads to: { name, state: open | used | expired }, or a 404. */
+export const inviteInfo = (token) => request(`/invites/${encodeURIComponent(token)}`)
+/** Accept an invitation: enrol this device's passkey and sign in as the invited person. */
+export async function acceptInvite(token) {
+  const options = await post(`/invites/${encodeURIComponent(token)}/options`)
+  let response
+  try { response = await startRegistration({ optionsJSON: options }) } catch (err) { throw explain(err) }
+  return post(`/invites/${encodeURIComponent(token)}/verify`, { response })
+}
+export const joinUrl = (token) => `${window.location.origin}/join/${token}`
