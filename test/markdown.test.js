@@ -1,0 +1,38 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { markdownToHtml, looksLikeMarkdown } from '../src/components/markdown.js'
+
+test('markdown becomes the article vocabulary; what it lacks degrades to text', () => {
+  const html = markdownToHtml([
+    '# Title', '', '## Two', '', '### Three', '', 'This is **bold** and *italic* and ~~struck~~ and `code`.', '',
+    'Line one  ', 'Line two', '', '- a', '- b', '  - nested', '', '1. one', '2. two', '', '- [x] done', '- [ ] todo', '',
+    '> quote', '>', '> > nested', '', '```', 'x = 1', '**not bold**', '```', '', '---', '',
+    '| A | B |', '| - | - |', '| 1 | 2 |', '', '[Visit](https://example.com "t")', '', '![pic](/p.png "t")', '', '![](/q.png)',
+  ].join('\n'))
+  assert.match(html, /<h1>Title<\/h1>/) // cleanHtml folds the levels in the browser
+  assert.match(html, /<h2>Two<\/h2>/)
+  assert.match(html, /<h3>Three<\/h3>/)
+  assert.match(html, /<strong>bold<\/strong> and <em>italic<\/em> and struck and code\./)
+  assert.match(html, /Line one<br>Line two/)
+  assert.match(html, /<ul>\s*<li>a<\/li>\s*<li>b\s*<ul>\s*<li>nested<\/li>/)
+  assert.match(html, /<ol>\s*<li>one<\/li>/)
+  assert.match(html, /<li>☑ done<\/li>\s*<li>☐ todo<\/li>/)
+  assert.match(html, /<blockquote><p>quote<\/p>\s*<p>nested<\/p>\s*<\/blockquote>/)
+  assert.match(html, /<p>x = 1<br>\*\*not bold\*\*<\/p>/)
+  assert.doesNotMatch(html, /<hr|<table|<del|<code|<pre|<input/)
+  assert.match(html, /<p>A · B<br>1 · 2<\/p>/)
+  assert.match(html, /<a href="https:\/\/example.com" title="t">Visit<\/a>/)
+  assert.match(html, /<img src="\/p.png" alt="pic">/) // the title goes: the editor keeps src and alt only
+  assert.match(html, /<img src="\/q.png">/) // no alt text = not described yet, which is not the same as alt=
+  assert.match(markdownToHtml('![pic](/r.png "img-left img-small")'), /<img src="\/r.png" alt="pic" class="img-left img-small">/) // the title carries the editor's formatting
+  assert.match(markdownToHtml('![pic](/s.png "just a title")'), /<img src="\/s.png" alt="pic">/)
+})
+
+test('plain text stays plain; a couple of markdown constructs make it markdown', () => {
+  assert.equal(looksLikeMarkdown('Hello there.\nSee you on Tuesday.'), false)
+  assert.equal(looksLikeMarkdown('A 2 * 3 grid and a * footnote.'), false)
+  assert.equal(looksLikeMarkdown('## Heading\n\nSome **bold** words.'), true)
+  assert.equal(looksLikeMarkdown('- one\n- two'), true)
+  assert.equal(markdownToHtml('Hello there.\nSee you on Tuesday.'), '<p>Hello there.<br>See you on Tuesday.</p>\n')
+  assert.equal(markdownToHtml(''), '')
+})

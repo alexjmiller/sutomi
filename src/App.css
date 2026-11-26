@@ -535,6 +535,29 @@
   display: inline;
 }
 
+/* Image settings from the editor (src/components/imageformat.js): size and layout as classes on the <img>; the
+   defaults carry no class, so untouched images render as before. Same rules for the editor and the page. */
+.article-body img.img-small, .body-full img.img-small, .editor-body img.img-small { width: 33%; }
+.article-body img.img-large, .body-full img.img-large, .editor-body img.img-large { width: 85%; }
+.article-body img.img-full, .body-full img.img-full, .editor-body img.img-full { width: 100%; display: block; float: none; margin: 8px 0; }
+.article-body img.img-left, .body-full img.img-left, .editor-body img.img-left { float: left; margin: 6px 24px 12px 0; }
+.article-body img.img-right, .body-full img.img-right, .editor-body img.img-right { float: right; margin: 6px 0 12px 24px; }
+.article-body img.img-left:not([class*="img-s"]):not([class*="img-l"]):not(.img-full), .body-full img.img-left:not([class*="img-s"]):not([class*="img-l"]):not(.img-full), .editor-body img.img-left:not([class*="img-s"]):not([class*="img-l"]):not(.img-full),
+.article-body img.img-right:not([class*="img-s"]):not([class*="img-l"]):not(.img-full), .body-full img.img-right:not([class*="img-s"]):not([class*="img-l"]):not(.img-full), .editor-body img.img-right:not([class*="img-s"]):not([class*="img-l"]):not(.img-full) { width: 50%; }
+.article-body h2, .article-body h3, .body-full h2, .body-full h3, .editor-body h2, .editor-body h3 { clear: both; }
+.article-body::after, .body-full::after, .editor-body::after { content: ''; display: block; clear: both; }
+@media (max-width: 600px) {
+  .article-body img.img-left, .body-full img.img-left, .editor-body img.img-left,
+  .article-body img.img-right, .body-full img.img-right, .editor-body img.img-right { float: none; display: block; margin: 8px 0; width: 100%; }
+  .article-body img.img-small, .body-full img.img-small, .editor-body img.img-small { width: 50%; }
+}
+
+/* an image nobody has described yet (no alt attribute at all; alt="" is a deliberate decorative image) */
+.editor-body img:not([alt]) {
+  outline: 3px dashed #c0391b;
+  outline-offset: 3px;
+}
+
 /* Article text styles — the same in the editor and on the page */
 .article-body h1,
 .article-body h2,
@@ -584,6 +607,47 @@
 .editor-body blockquote {
   margin: 16px 0 16px 24px;
   font-style: italic;
+}
+
+/* lists (the global reset removed the padding, so bullets hung in the margin) */
+.article-body ul, .article-body ol,
+.body-full ul, .body-full ol,
+.editor-body ul, .editor-body ol {
+  margin: 8px 0 16px;
+  padding-left: 28px;
+}
+.article-body li, .body-full li, .editor-body li { margin: 4px 0; }
+.article-body li > p, .body-full li > p, .editor-body li > p { display: inline; }
+
+/* the editor's tools bar: add image or file (when uploads are on), notes, the markdown toggle; and the markdown view */
+.editor-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  margin-bottom: 6px;
+}
+.editor-tools-note { color: var(--muted); }
+.editor-textbtn {
+  font-family: var(--font-body);
+  font-size: 16px;
+  background: none;
+  border: none;
+  padding: 0;
+  color: #46413d;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.editor-md-toggle { margin-left: auto; font-size: 14px; }
+.editor-markdown {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 15px;
+  line-height: 1.5;
+  resize: vertical;
+  field-sizing: content;
 }
 
 .article-link-block.grown .article-title {
@@ -661,10 +725,32 @@
   color: #faf5e4;
 }
 
+/* the describe-image box and the image settings panel */
+.context-link-input.wide { width: 280px; }
+.context-link-form:has(.context-hint) { flex-wrap: wrap; max-width: 340px; }
+.context-hint { flex-basis: 100%; font-size: 13px; line-height: 1.4; color: var(--muted); padding: 2px 0 4px; }
+.context-format { padding: 8px 10px 10px; width: 310px; display: flex; flex-direction: column; gap: 8px; }
+.context-format-group { display: flex; flex-direction: column; gap: 2px; }
+.context-format-label { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); padding: 2px 6px; }
+.context-format-opt { display: flex; align-items: center; gap: 10px; width: 100%; padding: 4px 6px; font-family: var(--font-body); font-size: 15px; text-align: left; background: none; border: none; color: #46413d; cursor: pointer; }
+.context-format-opt:hover { background: #46413d22; }
+.context-format-opt[aria-pressed="true"] { background: #46413d; color: #faf5e4; }
+.context-format-opt[aria-pressed="true"] .context-format-hint { color: #faf5e4cc; }
+.context-format-icon { flex: none; }
+.context-format-hint { font-size: 13px; color: var(--muted); }
+.context-format .context-link-btn { align-self: flex-end; }
+
 .editor-actions {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 12px;
 }
+
+/* what happened after Save / Publish / Delete, beside the buttons */
+.editor-saved { font-size: 16px; color: var(--muted); }
+.editor-saved a { text-decoration: underline; }
+.editor-saved.error { color: #d4532b; }
 
 .editor-btn {
   font-family: 'Alexabet5', monospace;

@@ -115,7 +115,7 @@ app.get('/api/articles/all', auth, (_req, res) => {
 
 // Auth: create article
 app.post('/api/articles', auth, (req, res) => {
-  const { title, body } = req.body
+  const { title, body, live } = req.body
   if (!title) return res.status(400).json({ error: 'title required' })
   const articles = readArticles()
   const article = {
@@ -123,7 +123,7 @@ app.post('/api/articles', auth, (req, res) => {
     title,
     body: body || '',
     date: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' }),
-    live: true,
+    live: live === undefined || Boolean(live), // "save as draft" sends false; anything else is published at once
   }
   articles.push(article)
   writeArticles(articles)

@@ -30,8 +30,9 @@ export async function getAllArticles() {
   return res.json()
 }
 
-export async function createArticle(title, body) {
-  const res = await checked(await fetch(API, { method: 'POST', headers, body: JSON.stringify({ title, body }) }))
+/** `{ title, body, live? }` — `live: false` saves a draft; omitted or true publishes straight away. */
+export async function createArticle(data) {
+  const res = await checked(await fetch(API, { method: 'POST', headers, body: JSON.stringify(data) }))
   return res.json()
 }
 

@@ -1,8 +1,15 @@
+// The article editor: the sutomi edition of Platen's RichEditor (~/Projects/letstalkux/src/components/RichEditor.jsx).
+// Keep the two in step; only the tools-bar button class differs (editor-textbtn here, event-textbtn there).
 import { useRef, useState, useEffect, useCallback } from 'react'
+import { markdownToHtml, htmlToMarkdown, looksLikeMarkdown } from './markdown'
+import { describeImage, copyImage } from '../uploads'
+import { imageClasses, imageFormat, withFormat, LAYOUTS, SIZES } from './imageformat'
 
 // What pasted HTML may keep: the article's own vocabulary, nothing else (no inline styles, no spans).
 const KEEP = new Set(['P', 'BR', 'H2', 'H3', 'B', 'STRONG', 'I', 'EM', 'A', 'IMG', 'UL', 'OL', 'LI', 'BLOCKQUOTE'])
 const RENAME = { H1: 'H2', H4: 'H3', H5: 'H3', H6: 'H3', DIV: 'P' }
+
+const attr = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
 
 /** Rebuild pasted markup with only the tags and attributes the editor understands. */
 export function cleanHtml(html) {
@@ -13,7 +20,7 @@ export function cleanHtml(html) {
       if (child.nodeType === 3) { out += child.textContent.replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c])); continue }
       if (child.nodeType !== 1) continue
       let tag = RENAME[child.tagName] || child.tagName
-      if (tag === 'IMG') { out += child.src ? `<img src="${child.getAttribute('src')}" alt="">` : ''; continue }
+      if (tag === 'IMG') { const alt = child.getAttribute('alt'); const cls = imageClasses(child.getAttribute('class')); out += child.src ? `<img src="${attr(child.getAttribute('src'))}"${alt === null ? '' : ` alt="${attr(alt)}"`}${cls ? ` class="${cls}"` : ''}>` : ''; continue }
       if (tag === 'BR') { out += '<br>'; continue }
       const inner = walk(child)
       if (!KEEP.has(tag)) { out += inner; continue }
@@ -26,12 +33,22 @@ export function cleanHtml(html) {
   return walk(doc.body)
 }
 
-export default function RichEditor({ value, onChange, placeholder }) {
+/**
+ * `onUpload(file)` (optional) turns on images and files: an "add image or file" button above the editor, and
+ * pasting or dropping a file. It resolves { url, kind, name } (src/uploads.js); an image goes in as <img>, a file as a
+ * link to download. Without it the editor is text and links only, as before.
+ */
+export default function RichEditor({ value, onChange, placeholder, onUpload }) {
   const editorRef = useRef(null)
+  const fileRef = useRef(null)
+  const [uploading, setUploading] = useState(null) // a message while a file goes up, or an error
   const [menu, setMenu] = useState(null)
+  const [undescribed, setUndescribed] = useState(0) // images in the text without an alt attribute
   const [inputMode, setInputMode] = useState(null) // 'link' | 'image'
   const [inputUrl, setInputUrl] = useState('')
+  const [md, setMd] = useState(null) // the markdown view's text while it is open, else null
   const savedSelection = useRef(null)
+  const emitted = useRef(null) // the last HTML we sent up, so a value change from outside can be told apart
 
   useEffect(() => {
     // Enter makes a new <p>, like every existing article, rather than the browser's <div>
@@ -41,30 +58,209 @@ export default function RichEditor({ value, onChange, placeholder }) {
   useEffect(() => {
     if (editorRef.current && editorRef.current.innerHTML !== value) {
       editorRef.current.innerHTML = value || ''
+      setUndescribed(editorRef.current.querySelectorAll('img:not([alt])').length)
     }
-  }, [value])
+    if (md !== null && value !== emitted.current) setMd(htmlToMarkdown(value)) // another article opened while in the markdown view
+  }, [value, md])
+
+  function emit(html) {
+    emitted.current = html
+    onChange(html)
+    setUndescribed(editorRef.current?.querySelectorAll('img:not([alt])').length || 0)
+  }
 
   function handleInput() {
-    onChange(editorRef.current.innerHTML)
+    typedMarkdown()
+    plainSpaces(editorRef.current)
+    emit(editorRef.current.innerHTML)
+  }
+
+  /** Chrome types a space as nbsp and only sometimes turns it back; one followed by a word is a plain space. replaceData keeps the caret. */
+  function plainSpaces(root) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+    for (let t = walker.nextNode(); t; t = walker.nextNode()) {
+      let i
+      while ((i = t.data.search(/\u00a0(?=[^\s\u00a0])/)) !== -1) t.replaceData(i, 1, ' ')
+    }
+  }
+
+  /** Typed markdown becomes the article style as you go: a marker and a space at the start of a line, or a closed **bold** / *italic* run followed by a space. */
+  function typedMarkdown() {
+    const sel = window.getSelection()
+    if (!sel?.rangeCount || !sel.isCollapsed) return
+    const node = sel.anchorNode
+    if (node?.nodeType !== 3 || !editorRef.current.contains(node)) return
+    const before = node.textContent.slice(0, sel.anchorOffset).replace(/\u00a0/g, ' ') // Chrome types a trailing space as nbsp
+    let block = node.parentNode
+    while (block !== editorRef.current && !['P', 'DIV', 'H2', 'H3', 'LI', 'BLOCKQUOTE'].includes(block.nodeName)) block = block.parentNode
+    const marker = /^(#{1,6}|[-*+]|1[.)]|>) $/.exec(before)
+    if (block === editorRef.current && node.parentNode === editorRef.current) block = node // the first line of an empty editor has no <p> yet: the text node is the block
+    if (marker && block !== editorRef.current && block.nodeName !== 'LI' && block.textContent.replace(/\u00a0/g, ' ') === before) {
+      // swap the block for the new one ourselves — execCommand leaves the caret somewhere else
+      const m = marker[1]
+      const made = document.createElement(m[0] === '#' ? (m.length <= 2 ? 'h2' : 'h3') : m === '>' ? 'blockquote' : m[0] === '1' ? 'ol' : 'ul')
+      const target = made.nodeName === 'UL' || made.nodeName === 'OL' ? made.appendChild(document.createElement('li')) : made
+      target.append(document.createElement('br'))
+      block.replaceWith(made)
+      const caret = document.createRange()
+      caret.setStart(target, 0)
+      caret.collapse(true)
+      sel.removeAllRanges()
+      sel.addRange(caret)
+      return
+    }
+    const run = /(?:(\*\*|__)(?!\s)(.+?)(?<!\s)\1|(?<![*\w])(\*|_)(?!\s)([^*_]+?)(?<!\s)\3)( )$/.exec(before)
+    if (!run) return
+    const el = document.createElement(run[1] ? 'b' : 'i')
+    el.textContent = run[1] ? run[2] : run[4]
+    const range = document.createRange()
+    range.setStart(node, sel.anchorOffset - run[0].length)
+    range.setEnd(node, sel.anchorOffset)
+    range.deleteContents()
+    const space = document.createTextNode('\u00a0') // a plain trailing space would collapse and the caret would stay inside the bold; plainSpaces() fixes it once a word follows
+    range.insertNode(space)
+    range.insertNode(el)
+    const caret = document.createRange()
+    caret.setStart(space, 1)
+    caret.collapse(true)
+    sel.removeAllRanges()
+    sel.addRange(caret)
+  }
+
+  /** The markdown view: a textarea over the same article, converted both ways on the toggle and as you type. */
+  function toggleMarkdown() {
+    if (md === null) { setMd(htmlToMarkdown(editorRef.current.innerHTML)); return }
+    const html = markdownToHtml(md, cleanHtml)
+    setMd(null)
+    emit(html)
+  }
+
+  function handleMarkdownChange(e) {
+    setMd(e.target.value)
+    emit(markdownToHtml(e.target.value, cleanHtml))
+  }
+
+  /** Put uploaded files in at the caret (or the end): an <img> for an image, a download link for anything else. */
+  async function insertFiles(files) {
+    if (!onUpload || !files?.length) return
+    for (const file of files) {
+      setUploading(`uploading ${file.name}…`)
+      try {
+        const r = await onUpload(file)
+        editorRef.current.focus()
+        restoreSelection()
+        const html = r.kind === 'image'
+          ? `<img src="${r.url}">`
+          : `<a href="${r.url}" download>${r.name}</a>`
+        document.execCommand('insertHTML', false, html)
+        handleInput()
+        setUploading(null)
+        if (r.kind === 'image') {
+          const img = [...editorRef.current.querySelectorAll('img')].find((i) => i.getAttribute('src') === r.url)
+          if (img) openDescribe(img)
+        }
+      } catch (err) {
+        setUploading(err.message || 'upload failed')
+      }
+    }
+  }
+
+  function handleDrop(e) {
+    if (!onUpload || !e.dataTransfer?.files?.length) return
+    e.preventDefault()
+    saveSelection()
+    insertFiles([...e.dataTransfer.files])
   }
 
   function handlePaste(e) {
+    const files = onUpload ? [...(e.clipboardData.files || [])] : []
+    if (files.length) { e.preventDefault(); saveSelection(); insertFiles(files); return }
     const html = e.clipboardData.getData('text/html')
     const text = e.clipboardData.getData('text/plain')
     if (!html && !text) return
     e.preventDefault()
-    const clean = html ? cleanHtml(html) : text.split(/\n{2,}/).map((para) => `<p>${para.replace(/\n/g, '<br>')}</p>`).join('')
+    // Plain text is read as markdown (plain prose comes through unchanged: paragraphs and line breaks); so is rich
+    // text whose words look like markdown, as when a .md file is copied out of an editor that colours it.
+    const isMarkdown = looksLikeMarkdown(text)
+    const clean = !html || isMarkdown ? markdownToHtml(text, cleanHtml) : cleanHtml(html)
     document.execCommand('insertHTML', false, clean)
-    handleInput()
+    tidy(editorRef.current)
+    emit(editorRef.current.innerHTML)
+    if (isMarkdown) setMd(htmlToMarkdown(editorRef.current.innerHTML)) // pasted markdown opens the markdown view, so it can be checked where it landed
+    absorbOutsideImages()
   }
 
-  /** Block styles for the selected lines, and italic for the selected words. */
+  /** execCommand leaves debris (a list inside a <p>, styled spans, a <p> in a <p>): back to the article vocabulary. */
+  function tidy(root) {
+    root.querySelectorAll('span').forEach((s) => s.replaceWith(...s.childNodes))
+    root.querySelectorAll('[style]').forEach((e) => e.removeAttribute('style'))
+    const BLOCKS = ['P', 'UL', 'OL', 'H1', 'H2', 'H3', 'BLOCKQUOTE', 'DIV']
+    const isBlock = (n) => n.nodeType === 1 && BLOCKS.includes(n.nodeName)
+    let p
+    while ((p = [...root.querySelectorAll('p')].find((x) => [...x.childNodes].some(isBlock)))) p.replaceWith(...p.childNodes)
+    let run = []
+    const flush = () => {
+      if (run.length && run.some((n) => n.nodeName !== 'BR' && n.textContent.trim())) {
+        const np = document.createElement('p')
+        run[0].before(np)
+        run.forEach((n) => np.append(n))
+        if (np.lastChild?.nodeName === 'BR' && np.childNodes.length > 1) np.lastChild.remove()
+      } else run.forEach((n) => n.remove())
+      run = []
+    }
+    for (const n of Array.from(root.childNodes)) { if (isBlock(n)) flush(); else run.push(n) }
+    flush()
+  }
+
+  /** The lists (ul | ol) the selection sits in or spans. */
+  function listsInSelection() {
+    const sel = window.getSelection()
+    if (!sel || !sel.rangeCount) return []
+    const range = sel.getRangeAt(0)
+    let node = range.commonAncestorContainer
+    while (node && node !== editorRef.current) {
+      if (node.nodeName === 'UL' || node.nodeName === 'OL') return [node]
+      node = node.parentNode
+    }
+    const el = range.commonAncestorContainer.nodeType === 1 ? range.commonAncestorContainer : range.commonAncestorContainer.parentElement
+    return el ? [...el.querySelectorAll('ul, ol')].filter((l) => range.intersectsNode(l) && !l.parentElement.closest('ul, ol')) : []
+  }
+
+  /** Each item of the lists becomes its own block of the given tag (p, h2, h3); `plain` also drops bold and italic. */
+  function unlist(lists, tag, plain) {
+    const made = []
+    for (const list of lists) {
+      for (const li of Array.from(list.children)) {
+        const block = document.createElement(tag)
+        block.append(...li.childNodes)
+        if (plain) block.querySelectorAll('b, strong, i, em').forEach((e) => e.replaceWith(...e.childNodes))
+        list.before(block)
+        made.push(block)
+      }
+      list.remove()
+    }
+    if (made.length) {
+      const range = document.createRange()
+      range.setStartBefore(made[0])
+      range.setEndAfter(made[made.length - 1])
+      const sel = window.getSelection()
+      sel.removeAllRanges()
+      sel.addRange(range)
+    }
+  }
+
+  /** Block styles for the selected lines, lists, and italic for the selected words. */
   function applyFormat(kind) {
     restoreSelection()
     editorRef.current.focus()
+    const lists = listsInSelection()
     if (kind === 'italic') document.execCommand('italic')
+    else if (kind === 'ul') document.execCommand('insertUnorderedList') // toggles: a second time takes the list off
+    else if (kind === 'ol') document.execCommand('insertOrderedList')
+    else if (lists.length) unlist(lists, kind === 'clear' ? 'p' : kind, kind === 'clear') // the browser would merge the items into one block
     else if (kind === 'clear') { document.execCommand('removeFormat'); document.execCommand('formatBlock', false, 'p') }
     else document.execCommand('formatBlock', false, kind)
+    tidy(editorRef.current)
     handleInput()
     closeMenu()
   }
@@ -117,7 +313,7 @@ export default function RichEditor({ value, onChange, placeholder }) {
     const sel = window.getSelection()
     const hasSelection = sel.toString().trim().length > 0
     const existingLink = getParentLink()
-    const existingImage = getParentImage() || (e.target.tagName === 'IMG' ? e.target : null)
+    const existingImage = e.target.tagName === 'IMG' ? e.target : getParentImage()
 
     // Only show custom menu when relevant — otherwise let browser menu through for spellcheck
     if (!hasSelection && !existingLink && !existingImage) return
@@ -160,6 +356,79 @@ export default function RichEditor({ value, onChange, placeholder }) {
     closeMenu()
   }
 
+  /**
+   * An image given by address goes through our storage first (copyImage), so the page never depends on another
+   * site; then it is placed (or replaces the chosen one) and the describe box opens on it unless it has alt text.
+   */
+  async function placeImage(url, existing) {
+    let src = url
+    if (onUpload && /^https?:\/\//i.test(url)) {
+      setUploading('copying the image into our storage…')
+      try { src = (await copyImage(url)).url } catch (err) { setUploading(`couldn't use that image: ${err.message}`); return }
+      setUploading(null)
+    }
+    let img = existing
+    if (img) {
+      img.src = src
+    } else {
+      img = document.createElement('img')
+      img.src = src
+      editorRef.current.focus()
+      restoreSelection()
+      const sel = window.getSelection()
+      if (sel.rangeCount > 0 && editorRef.current.contains(sel.anchorNode)) sel.getRangeAt(0).insertNode(img)
+      else editorRef.current.appendChild(img)
+    }
+    handleInput()
+    if (!img.hasAttribute('alt')) openDescribe(img)
+  }
+
+  /** Pictures pasted from elsewhere on the web are copied into our storage; one that can't be is left and said so. */
+  async function absorbOutsideImages() {
+    if (!onUpload) return
+    const outside = [...editorRef.current.querySelectorAll('img')].filter((i) => { const s = i.getAttribute('src') || ''; return /^https?:\/\//i.test(s) && !s.startsWith(window.location.origin + '/') })
+    if (!outside.length) return
+    setUploading(`copying ${outside.length} image${outside.length === 1 ? '' : 's'} into our storage…`)
+    let failed = 0
+    for (const img of outside) {
+      try { img.src = (await copyImage(img.getAttribute('src'))).url } catch { failed++ }
+    }
+    emit(editorRef.current.innerHTML)
+    setUploading(failed ? `${failed} image${failed === 1 ? '' : 's'} couldn't be copied and still point${failed === 1 ? 's' : ''} at another site` : null)
+  }
+
+  /** The "describe image" box: alt text for one image, opened from the menu or right after an upload. */
+  function openDescribe(img) {
+    const rect = img.getBoundingClientRect()
+    setMenu({ x: Math.min(rect.left + 16, window.innerWidth - 340), y: Math.min(rect.top + 16, window.innerHeight - 120), hasSelection: false, existingLink: null, existingImage: img })
+    setInputUrl(img.getAttribute('alt') || '')
+    setInputMode('alt')
+  }
+
+  function handleDescribeImage() {
+    openDescribe(menu.existingImage)
+  }
+
+  /** The image settings panel: layout (where the text goes) and size, applied as you click. */
+  function handleFormatImage() {
+    setMenu((m) => ({ ...m, x: Math.max(0, Math.min(m.x, window.innerWidth - 330)), y: Math.max(0, Math.min(m.y, window.innerHeight - 360)) })) // the panel is taller than the menu: keep it on screen
+    setInputMode('format')
+  }
+  function applyImageFormat(group, id) {
+    const img = menu.existingImage
+    const cls = withFormat(img.getAttribute('class'), group, id)
+    if (cls) img.setAttribute('class', cls); else img.removeAttribute('class')
+    // a floated image only wraps the text that follows it, so put it at the start of its paragraph
+    if (group === 'layout' && id) {
+      tidy(editorRef.current) // loose text at the root gets its <p> first, so the rules below see paragraphs
+      const p = img.parentElement
+      if (p?.tagName === 'P' && p.firstChild !== img) p.prepend(img)
+      else if (p?.tagName === 'P' && !p.textContent.trim() && p.nextElementSibling?.tagName === 'P') { p.nextElementSibling.prepend(img); p.remove() } // alone on its line: join the next paragraph
+    }
+    handleInput()
+    setMenu((m) => ({ ...m })) // re-render the panel's pressed state
+  }
+
   function handleRemoveImage() {
     if (menu.existingImage) {
       menu.existingImage.remove()
@@ -171,22 +440,25 @@ export default function RichEditor({ value, onChange, placeholder }) {
   function handleSubmit(e) {
     e.preventDefault()
     const url = inputUrl.trim()
-    if (!url) return
+    if (!url && inputMode !== 'alt') return
 
     restoreSelection()
 
+    if (inputMode === 'alt') {
+      const img = menu.existingImage
+      const alt = inputUrl.replace(/\s+/g, ' ').trim().slice(0, 250)
+      img.setAttribute('alt', alt) // '' = decorative: screen readers skip it
+      handleInput()
+      if (onUpload) describeImage(img.getAttribute('src'), alt).catch(() => {}) // the library keeps it too, for its own images
+      closeMenu()
+      return
+    }
+
     if (inputMode === 'image') {
-      if (menu.existingImage) {
-        menu.existingImage.src = url
-      } else {
-        const img = document.createElement('img')
-        img.src = url
-        img.alt = ''
-        const sel = window.getSelection()
-        if (sel.rangeCount > 0) {
-          sel.getRangeAt(0).insertNode(img)
-        }
-      }
+      const existing = menu.existingImage
+      closeMenu()
+      placeImage(url, existing)
+      return
     } else {
       if (menu.existingLink) {
         menu.existingLink.href = url
@@ -225,32 +497,69 @@ export default function RichEditor({ value, onChange, placeholder }) {
 
   return (
     <div className="rich-editor-wrap">
-      <div
-        ref={editorRef}
-        className="editor-body"
-        contentEditable
-        onInput={handleInput}
-        onPaste={handlePaste}
-        onContextMenu={handleContextMenu}
-        data-placeholder={placeholder}
-        suppressContentEditableWarning
-      />
+      <div className="editor-tools">
+        {onUpload && md === null && (
+          <>
+            <button type="button" className="editor-textbtn" onClick={() => { saveSelection(); fileRef.current?.click() }}>add image or file</button>
+            <input ref={fileRef} type="file" accept="image/*,.pdf,.fig,.zip,.pptx,.key,.txt,.csv,.ics,.md,.docx,.xlsx,.sketch" multiple hidden onChange={(e) => { insertFiles([...e.target.files]); e.target.value = '' }} />
+            <span className="editor-tools-note">{uploading || (undescribed ? `${undescribed} image${undescribed === 1 ? ' has' : 's have'} no description for screen readers yet — right-click it and choose describe image` : 'or paste or drop one in — photos are shrunk for the web')}</span>
+          </>
+        )}
+        {md !== null && <span className="editor-tools-note">headings are ## and ###, lists - and 1., **bold**, *italic*, [links](url)</span>}
+        <button type="button" className="editor-textbtn editor-md-toggle" onClick={toggleMarkdown}>{md === null ? 'show as markdown' : 'show as text'}</button>
+      </div>
+      {md !== null ? (
+        <textarea className="editor-body editor-markdown" value={md} onChange={handleMarkdownChange} placeholder={placeholder} spellCheck={false} />
+      ) : (
+        <div
+          ref={editorRef}
+          className="editor-body"
+          contentEditable
+          onInput={handleInput}
+          onPaste={handlePaste}
+          onDrop={handleDrop}
+          onDragOver={(e) => { if (onUpload) e.preventDefault() }}
+          onContextMenu={handleContextMenu}
+          data-placeholder={placeholder}
+          suppressContentEditableWarning
+        />
+      )}
       {menu && (
         <div
           className="context-menu"
           style={{ left: menu.x, top: menu.y }}
         >
-          {inputMode ? (
+          {inputMode === 'format' ? (
+            <div className="context-format" role="group" aria-label="image settings">
+              {[['layout', 'Layout', LAYOUTS], ['size', 'Size', SIZES]].map(([group, label, options]) => {
+                const current = imageFormat(menu.existingImage?.getAttribute('class'))[group]
+                return (
+                  <div key={group} className="context-format-group">
+                    <span className="context-format-label">{label}</span>
+                    {options.map((o) => (
+                      <button key={o.id || 'default'} type="button" className="context-format-opt" aria-pressed={current === o.id} onClick={() => applyImageFormat(group, o.id)}>
+                        <FormatIcon group={group} id={o.id} />
+                        <span>{o.name}{o.hint ? <span className="context-format-hint"> — {o.hint}</span> : ''}</span>
+                      </button>
+                    ))}
+                  </div>
+                )
+              })}
+              <button type="button" className="context-link-btn" onClick={closeMenu}>done</button>
+            </div>
+          ) : inputMode ? (
             <form onSubmit={handleSubmit} className="context-link-form">
               <input
                 type="text"
                 value={inputUrl}
                 onChange={(e) => setInputUrl(e.target.value)}
-                placeholder={inputMode === 'image' ? '/image.svg' : 'https://'}
-                className="context-link-input"
+                placeholder={inputMode === 'alt' ? 'what the image shows, in a sentence' : inputMode === 'image' ? '/image.svg' : 'https://'}
+                aria-label={inputMode === 'alt' ? 'description for screen readers' : inputMode === 'image' ? 'image address' : 'link address'}
+                className={`context-link-input ${inputMode === 'alt' ? 'wide' : ''}`}
                 autoFocus
               />
               <button type="submit" className="context-link-btn">ok</button>
+              {inputMode === 'alt' && <span className="context-hint">Say what it shows and why it's here; include any words on it. Leave it empty only if it's decorative — screen readers then skip it.</span>}
             </form>
           ) : (
             <>
@@ -259,6 +568,8 @@ export default function RichEditor({ value, onChange, placeholder }) {
                   <button className="context-menu-item" onClick={() => applyFormat('h2')}>heading</button>
                   <button className="context-menu-item" onClick={() => applyFormat('h3')}>subheading</button>
                   <button className="context-menu-item" onClick={() => applyFormat('p')}>body text</button>
+                  <button className="context-menu-item" onClick={() => applyFormat('ul')}>bulleted list</button>
+                  <button className="context-menu-item" onClick={() => applyFormat('ol')}>numbered list</button>
                   <button className="context-menu-item" onClick={() => applyFormat('italic')}>italic</button>
                   <button className="context-menu-item" onClick={() => applyFormat('clear')}>clear formatting</button>
                   <hr className="context-menu-rule" />
@@ -276,6 +587,12 @@ export default function RichEditor({ value, onChange, placeholder }) {
               )}
               {menu.existingImage ? (
                 <>
+                  <button className="context-menu-item" onClick={handleDescribeImage}>
+                    {menu.existingImage.hasAttribute('alt') ? 'describe image' : 'describe image — none yet'}
+                  </button>
+                  <button className="context-menu-item" onClick={handleFormatImage}>
+                    image settings
+                  </button>
                   <button className="context-menu-item" onClick={handleAddImage}>
                     edit image
                   </button>
@@ -294,4 +611,19 @@ export default function RichEditor({ value, onChange, placeholder }) {
       )}
     </div>
   )
+}
+
+/** A small picture of each option: a grey block for the image, lines for the text (28 × 20, in the text colour). */
+function FormatIcon({ group, id }) {
+  const line = (x, y, w) => <rect key={`${x}-${y}`} x={x} y={y} width={w} height="2" rx="1" />
+  let parts
+  if (group === 'layout') {
+    if (id === 'img-left') parts = [<rect key="i" x="1" y="3" width="11" height="14" rx="1" opacity="0.45" />, line(15, 4, 12), line(15, 9, 12), line(15, 14, 12)]
+    else if (id === 'img-right') parts = [<rect key="i" x="16" y="3" width="11" height="14" rx="1" opacity="0.45" />, line(1, 4, 12), line(1, 9, 12), line(1, 14, 12)]
+    else parts = [line(1, 1, 26), <rect key="i" x="6" y="5" width="16" height="10" rx="1" opacity="0.45" />, line(1, 17, 26)]
+  } else {
+    const w = { 'img-small': 8, '': 14, 'img-large': 20, 'img-full': 26 }[id] ?? 14
+    parts = [<rect key="i" x={(28 - w) / 2} y="4" width={w} height="12" rx="1" opacity="0.45" />, line(1, 1, 26), line(1, 17, 26)]
+  }
+  return <svg className="context-format-icon" viewBox="0 0 28 20" width="28" height="20" aria-hidden="true" fill="currentColor">{parts}</svg>
 }
