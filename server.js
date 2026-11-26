@@ -5,7 +5,11 @@ import { fileURLToPath } from 'url'
 import { thinkingRouter } from './server/thinking.js'
 import { tasklistsRouter } from './server/tasklists.js'
 import { eventHorizonRouter } from './server/eventhorizon.js'
-import { authRouter } from './server/auth.js'
+import { authRouter, actor } from './server/auth.js'
+import { uploadsRouter } from './server/uploads.js'
+import { localStore } from './server/storage.js'
+import { imageLibrary } from './server/library.js'
+import sharp from 'sharp'
 import { shareHandler } from './server/share.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -47,6 +51,17 @@ app.use(express.json({ limit: '2mb' })) // interview state round-trips whole com
 app.use(express.static(join(__dirname, 'dist'), { index: false })) // `/` goes through the share handler below
 app.use('/api/auth', authRoutes)
 
+// Uploaded images and files live on the data volume (server/storage.js) and are served at /uploads; keys are random,
+// so a URL never changes meaning and may be cached for a year. The library (server/library.js, data/images.json) holds
+// each file's alt text and description and writes them into every <img> on the way out of the API (annotateBody).
+const store = localStore(join(DATA_DIR, 'uploads'))
+const library = imageLibrary(join(DATA_DIR, 'images.json'), { store })
+const annotateBody = (a, { editor = false } = {}) => (a && typeof a.body === 'string' ? { ...a, body: library.annotate(a.body, { describe: !editor }) } : a)
+app.use('/uploads', express.static(join(DATA_DIR, 'uploads'), {
+  index: false, immutable: true, maxAge: '365d',
+  setHeaders: (res, path) => { if (!/.(webp|png|jpe?g|gif|avif)$/i.test(path)) res.setHeader('Content-Disposition', 'attachment') },
+}))
+
 function readArticles() {
   if (!existsSync(DATA_FILE)) return []
   return JSON.parse(readFileSync(DATA_FILE, 'utf-8'))
@@ -86,13 +101,13 @@ function makePreview(body, maxLen = 200) {
 }
 
 function withPreview(article) {
-  return { ...article, preview: makePreview(article.body) }
+  return { ...annotateBody(article), preview: makePreview(article.body) } // the preview from the raw body: no hidden descriptions in it
 }
 
 // Public: get welcome message
 app.get('/api/welcome', (_req, res) => {
   const welcome = readArticles().find((a) => a.type === 'welcome')
-  res.json(welcome || null)
+  res.json(annotateBody(welcome) || null)
 })
 
 // Newest first: by date (dd/mm/yyyy), same-day articles in reverse creation order. The file keeps creation order.
@@ -110,7 +125,7 @@ app.get('/api/articles', (_req, res) => {
 
 // Auth: get all articles (including drafts)
 app.get('/api/articles/all', auth, (_req, res) => {
-  res.json(newestFirst(readArticles()))
+  res.json(newestFirst(readArticles()).map((a) => annotateBody(a, { editor: true }))) // alt only: the editor never saves the hidden text back
 })
 
 // Auth: create article
@@ -157,6 +172,14 @@ app.delete('/api/articles/:id', auth, (req, res) => {
 })
 
 // Tools (auth): Thinking Machine briefs
+// Uploads (POST, and POST /copy for an image elsewhere on the web) and the images library: what the store holds,
+// with alt text and descriptions, where each is used. At start-up anything on disk the library doesn't know gets a record.
+app.use('/api/uploads', uploadsRouter({ store, auth, sharp, library, actor }))
+app.use('/api/images', library.router(auth, { sources: { readArticles }, actor }))
+store.list()
+  .then((objects) => { const added = library.adopt({ articles: readArticles(), objects }); if (added) console.log(`[images] ${added} file(s) the library did not know were added to it`) })
+  .catch((e) => console.error(`[images] ${e.message}`))
+
 app.use('/api/thinking', auth, thinkingRouter(join(DATA_DIR, 'thinking.json')))
 app.use('/api/tasklists', auth, tasklistsRouter(join(DATA_DIR, 'tasklists.json')))
 app.use('/api/eh', auth, eventHorizonRouter())

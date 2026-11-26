@@ -7,6 +7,7 @@ const tools = [
   { name: 'projects', description: 'manage and view my projects' },
   { name: 'tasklists', description: 'simple lists - add, flag, tick, park', path: '/tools/tasklists' },
   { name: 'event horizon', description: 'control the future - become a master of time', path: '/tools/eventhorizon' },
+  { name: 'images', description: 'photos and files in the articles, with their descriptions', path: '/tools/images' },
   { name: 'users', description: 'who can sign in here, their passkeys and invitations', path: '/tools/users' },
 ]
 

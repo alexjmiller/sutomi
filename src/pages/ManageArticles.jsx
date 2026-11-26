@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { getAllArticles, createArticle, updateArticle, deleteArticle } from '../articles'
 import RichEditor from '../components/RichEditor'
-import { undescribedImages } from '../uploads'
+import { undescribedImages, upload } from '../uploads'
 
 // The sutomi edition of Platen's ManageArticles (~/Projects/letstalkux/src/pages/ManageArticles.jsx): the one typed
 // article here is the welcome message (body only, no delete); no author box, no change log.
@@ -133,6 +133,7 @@ export default function ManageArticles() {
             <RichEditor
               value={body}
               onChange={setBody}
+              onUpload={upload}
               placeholder={isWelcome ? 'Welcome message' : 'Article body'}
             />
             <div className="editor-actions">

@@ -30,6 +30,10 @@ data/passkeys.json
 data/sessions.json
 data/invites.json
 
+# Uploaded images and files and their library (content in the data volume, not the repo)
+data/uploads/
+data/images.json
+
 # secrets (Event Horizon tokens etc.)
 .env
 
