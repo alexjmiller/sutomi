@@ -403,9 +403,10 @@
   align-items: flex-start;
 }
 
+/* The list keeps to a fifth of the row whatever the titles are; long titles wrap. The editor has the rest. */
 .manage-sidebar {
-  flex-shrink: 0;
-  min-width: 200px;
+  flex: 0 0 20%;
+  min-width: 0;
 }
 
 .manage-section {
@@ -437,6 +438,9 @@
   cursor: pointer;
   padding: 0;
   text-decoration: underline;
+  text-align: left;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .manage-status {
@@ -446,6 +450,7 @@
   border: none;
   cursor: pointer;
   padding: 2px 8px;
+  flex-shrink: 0;
 }
 
 .manage-status.live {
@@ -478,6 +483,7 @@
   flex-direction: column;
   gap: 16px;
   flex: 1;
+  min-width: 0;
 }
 
 .editor-title {
@@ -805,7 +811,11 @@
   }
 
   .manage-sidebar {
-    min-width: unset;
+    flex: none;
+    width: 100%;
+  }
+
+  .editor {
     width: 100%;
   }
 }
