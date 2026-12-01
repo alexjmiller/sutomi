@@ -106,7 +106,7 @@ function uniqueSlug(title, articles) {
 }
 
 function stripHtml(html) {
-  return html.replace(/<[^>]*>/g, '').replace(/&[^;]+;/g, ' ').trim()
+  return html.replace(/<[^>]*>/g, ' ').replace(/&[^;]+;/g, ' ').replace(/\s+/g, ' ').trim() // a space where a tag was, so cells and items don't run together
 }
 
 function makePreview(body, maxLen = 200) {

@@ -2,8 +2,8 @@ import { marked } from 'marked'
 import { imageClasses } from './imageformat.js'
 
 // Markdown ⇄ the article's own vocabulary (heading, subheading, body text, bold, italic, links, images, lists,
-// blockquote, line breaks). What the vocabulary lacks degrades to text: code becomes plain text (a block keeps its
-// lines), a table one line per row, strikethrough loses its markers, task boxes become ☑ / ☐, a nested blockquote
+// blockquote, simple tables, line breaks). What the vocabulary lacks degrades to text: code becomes plain text (a block
+// keeps its lines), strikethrough loses its markers, task boxes become ☑ / ☐, a nested blockquote
 // is flattened into its parent, a rule is dropped. Six heading levels fold to two in cleanHtml (h1 → h2, h4–h6 → h3).
 
 const escape = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
@@ -16,9 +16,9 @@ const renderer = {
   codespan({ text }) { return text }, // already escaped by the tokenizer
   del({ tokens }) { return this.parser.parseInline(tokens) },
   blockquote({ tokens }) { return `<blockquote>${this.parser.parse(tokens).replace(/<\/?blockquote>/g, '')}</blockquote>\n` },
-  table({ header, rows }) {
-    const line = (cells) => cells.map((c) => this.parser.parseInline(c.tokens)).join(' · ')
-    return `<p>${[line(header), ...rows.map(line)].join('<br>')}</p>\n`
+  table({ header, rows }) { // a simple table: a header row and plain cells, no alignment attributes
+    const line = (cells, tag) => `<tr>${cells.map((c) => `<${tag}>${this.parser.parseInline(c.tokens) || '<br>'}</${tag}>`).join('')}</tr>`
+    return `<table><thead>${line(header, 'th')}</thead><tbody>${rows.map((r) => line(r, 'td')).join('')}</tbody></table>\n`
   },
 }
 
@@ -29,9 +29,9 @@ export function markdownToHtml(md, clean = (h) => h) {
   return clean(marked.parse(md || ''))
 }
 
-/** Two or more markdown constructs — a heading, list, quote or fence line, **bold** or a [link](url) — and we treat pasted text as markdown. */
+/** Two or more markdown constructs — a heading, list, quote, table or fence line, **bold** or a [link](url) — and we treat pasted text as markdown. */
 export function looksLikeMarkdown(text) {
-  const lines = (text.match(/^(#{1,6} |[-*+] |\d+[.)] |> |```)/gm) || []).length
+  const lines = (text.match(/^(#{1,6} |[-*+] |\d+[.)] |> |```|\|.*\|[ \t]*$)/gm) || []).length
   const inline = (text.match(/\*\*[^*\n]+\*\*|\[[^\]\n]+\]\([^)\s]+\)/g) || []).length
   return lines + inline >= 2
 }
@@ -69,6 +69,7 @@ function blocks(node) {
     else if (tag === 'P' || tag === 'DIV') out += `${inline(c)}\n\n`
     else if (tag === 'UL' || tag === 'OL') out += list(c, 0) + '\n'
     else if (tag === 'BLOCKQUOTE') out += blocks(c).trim().split('\n').map((l) => `> ${l}`).join('\n') + '\n\n'
+    else if (tag === 'TABLE') out += table(c) + '\n'
     else if (tag === 'BR') out += '\n'
     else if (['B', 'STRONG', 'I', 'EM', 'A', 'IMG'].includes(tag)) out += inline({ childNodes: [c] }) + '\n\n'
     else out += blocks(c)
@@ -86,4 +87,13 @@ function list(el, depth) {
     for (const sub of li.children) if (sub.nodeName === 'UL' || sub.nodeName === 'OL') out += list(sub, depth + 1)
   })
   return out
+}
+
+/** A pipe table: the first row is the header (GFM needs one), cells on one line each, a | in a cell escaped. */
+function table(el) {
+  const rows = [...el.querySelectorAll('tr')].filter((r) => r.closest('table') === el).map((r) => [...r.children].filter((c) => c.nodeName === 'TD' || c.nodeName === 'TH').map((c) => inline(c, true).replace(/\s+/g, ' ').trim().replace(/\|/g, '\\|')))
+  if (!rows.length) return ''
+  const width = Math.max(...rows.map((r) => r.length))
+  const line = (cells) => `| ${Array.from({ length: width }, (_, i) => cells[i] || '').join(' | ')} |`
+  return [line(rows[0]), line(Array.from({ length: width }, () => '---')), ...rows.slice(1).map(line)].join('\n') + '\n'
 }

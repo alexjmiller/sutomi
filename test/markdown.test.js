@@ -19,8 +19,8 @@ test('markdown becomes the article vocabulary; what it lacks degrades to text', 
   assert.match(html, /<li>☑ done<\/li>\s*<li>☐ todo<\/li>/)
   assert.match(html, /<blockquote><p>quote<\/p>\s*<p>nested<\/p>\s*<\/blockquote>/)
   assert.match(html, /<p>x = 1<br>\*\*not bold\*\*<\/p>/)
-  assert.doesNotMatch(html, /<hr|<table|<del|<code|<pre|<input/)
-  assert.match(html, /<p>A · B<br>1 · 2<\/p>/)
+  assert.doesNotMatch(html, /<hr|<del|<code|<pre|<input|align=/)
+  assert.match(html, /<table><thead><tr><th>A<\/th><th>B<\/th><\/tr><\/thead><tbody><tr><td>1<\/td><td>2<\/td><\/tr><\/tbody><\/table>/)
   assert.match(html, /<a href="https:\/\/example.com" title="t">Visit<\/a>/)
   assert.match(html, /<img src="\/p.png" alt="pic">/) // the title goes: the editor keeps src and alt only
   assert.match(html, /<img src="\/q.png">/) // no alt text = not described yet, which is not the same as alt=
@@ -35,4 +35,13 @@ test('plain text stays plain; a couple of markdown constructs make it markdown',
   assert.equal(looksLikeMarkdown('- one\n- two'), true)
   assert.equal(markdownToHtml('Hello there.\nSee you on Tuesday.'), '<p>Hello there.<br>See you on Tuesday.</p>\n')
   assert.equal(markdownToHtml(''), '')
+})
+
+test('tables: cells keep inline marks, an empty cell gets a <br> for the caret, a pipe table counts as markdown', () => {
+  const html = markdownToHtml(['| Name | **Role** |', '| --- | --- |', '| Ada | [site](https://a.example) |', '| Bob |  |'].join('\n'))
+  assert.match(html, /<th>Name<\/th><th><strong>Role<\/strong><\/th>/)
+  assert.match(html, /<td>Ada<\/td><td><a href="https:\/\/a.example">site<\/a><\/td>/)
+  assert.match(html, /<td>Bob<\/td><td><br><\/td>/)
+  assert.equal(looksLikeMarkdown('| a | b |\n| --- | --- |\n| 1 | 2 |'), true)
+  assert.equal(looksLikeMarkdown('the | character once'), false)
 })

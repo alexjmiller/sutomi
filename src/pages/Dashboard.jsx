@@ -1,9 +1,9 @@
 import { Link } from 'react-router-dom'
 
 const tools = [
-  { name: 'Edit articles', description: 'write about the future and the past', path: '/articles' },
-  { name: 'QR Creator', description: 'create a quick qr code', path: '/tools/qr' },
-  { name: 'Thinking machine', description: 'guided thinking - problem framing & hypothesis testing', path: '/tools/thinking' },
+  { name: 'edit articles', description: 'write about the future and the past', path: '/articles' },
+  { name: 'QR creator', description: 'create a quick qr code', path: '/tools/qr' },
+  { name: 'thinking machine', description: 'guided thinking - problem framing & hypothesis testing', path: '/tools/thinking' },
   { name: 'projects', description: 'manage and view my projects' },
   { name: 'tasklists', description: 'simple lists - add, flag, tick, park', path: '/tools/tasklists' },
   { name: 'event horizon', description: 'control the future - become a master of time', path: '/tools/eventhorizon' },

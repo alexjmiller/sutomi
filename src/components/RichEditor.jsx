@@ -6,7 +6,9 @@ import { describeImage, copyImage } from '../uploads'
 import { imageClasses, imageFormat, withFormat, LAYOUTS, SIZES } from './imageformat'
 
 // What pasted HTML may keep: the article's own vocabulary, nothing else (no inline styles, no spans).
-const KEEP = new Set(['P', 'BR', 'H2', 'H3', 'B', 'STRONG', 'I', 'EM', 'A', 'IMG', 'UL', 'OL', 'LI', 'BLOCKQUOTE'])
+const KEEP = new Set(['P', 'BR', 'H2', 'H3', 'B', 'STRONG', 'I', 'EM', 'A', 'IMG', 'UL', 'OL', 'LI', 'BLOCKQUOTE', 'TABLE', 'THEAD', 'TBODY', 'TR', 'TH', 'TD'])
+const CELL = new Set(['TD', 'TH'])
+const IN_CELL_BLOCKS = new Set(['P', 'DIV', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'LI', 'UL', 'OL', 'BLOCKQUOTE', 'TABLE', 'THEAD', 'TBODY', 'TR']) // a cell holds text only: blocks inside it become lines
 const RENAME = { H1: 'H2', H4: 'H3', H5: 'H3', H6: 'H3', DIV: 'P' }
 
 const attr = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
@@ -14,15 +16,17 @@ const attr = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;
 /** Rebuild pasted markup with only the tags and attributes the editor understands. */
 export function cleanHtml(html) {
   const doc = new DOMParser().parseFromString(html, 'text/html')
-  const walk = (node) => {
+  const walk = (node, inCell = false) => {
     let out = ''
     for (const child of node.childNodes) {
       if (child.nodeType === 3) { out += child.textContent.replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c])); continue }
       if (child.nodeType !== 1) continue
       let tag = RENAME[child.tagName] || child.tagName
+      if (inCell && IN_CELL_BLOCKS.has(tag)) { const inner = walk(child, true); if (inner.trim()) out += (out && !out.endsWith('<br>') ? '<br>' : '') + inner; continue }
+      if (CELL.has(tag)) { const inner = walk(child, true).replace(/(<br>)+$/, ''); out += `<${tag.toLowerCase()}>${inner || '<br>'}</${tag.toLowerCase()}>`; continue } // an empty cell keeps a <br> so the caret can land in it
       if (tag === 'IMG') { const alt = child.getAttribute('alt'); const cls = imageClasses(child.getAttribute('class')); out += child.src ? `<img src="${attr(child.getAttribute('src'))}"${alt === null ? '' : ` alt="${attr(alt)}"`}${cls ? ` class="${cls}"` : ''}>` : ''; continue }
       if (tag === 'BR') { out += '<br>'; continue }
-      const inner = walk(child)
+      const inner = walk(child, inCell)
       if (!KEEP.has(tag)) { out += inner; continue }
       if (tag === 'A') { out += child.getAttribute('href') ? `<a href="${child.getAttribute('href')}" target="_blank" rel="noopener">${inner}</a>` : inner; continue }
       if (!inner.trim() && tag !== 'LI') continue // drop empty blocks that pasting leaves behind
@@ -194,7 +198,7 @@ export default function RichEditor({ value, onChange, placeholder, onUpload }) {
   function tidy(root) {
     root.querySelectorAll('span').forEach((s) => s.replaceWith(...s.childNodes))
     root.querySelectorAll('[style]').forEach((e) => e.removeAttribute('style'))
-    const BLOCKS = ['P', 'UL', 'OL', 'H1', 'H2', 'H3', 'BLOCKQUOTE', 'DIV']
+    const BLOCKS = ['P', 'UL', 'OL', 'H1', 'H2', 'H3', 'BLOCKQUOTE', 'DIV', 'TABLE']
     const isBlock = (n) => n.nodeType === 1 && BLOCKS.includes(n.nodeName)
     let p
     while ((p = [...root.querySelectorAll('p')].find((x) => [...x.childNodes].some(isBlock)))) p.replaceWith(...p.childNodes)
@@ -249,13 +253,15 @@ export default function RichEditor({ value, onChange, placeholder, onUpload }) {
     }
   }
 
-  /** Block styles for the selected lines, lists, and bold / italic for the selected words. */
+  /** Block styles for the selected lines, lists, and bold / italic for the selected words. Inside a table cell only the inline styles apply. */
   function applyFormat(kind) {
     restoreSelection()
     editorRef.current.focus()
     const lists = listsInSelection()
+    const inCell = Boolean(currentCell())
     if (kind === 'bold') document.execCommand('bold') // toggles, like italic; the browser makes <b>, which tidy() keeps
     else if (kind === 'italic') document.execCommand('italic')
+    else if (inCell) { if (kind === 'clear') document.execCommand('removeFormat') } // no blocks inside a cell
     else if (kind === 'ul') document.execCommand('insertUnorderedList') // toggles: a second time takes the list off
     else if (kind === 'ol') document.execCommand('insertOrderedList')
     else if (lists.length) unlist(lists, kind === 'clear' ? 'p' : kind, kind === 'clear') // the browser would merge the items into one block
@@ -308,6 +314,86 @@ export default function RichEditor({ value, onChange, placeholder, onUpload }) {
     return null
   }
 
+  // --- Simple tables: a header row and plain cells, no spans or widths. The menu inserts one and, inside it, adds or
+  // removes rows and columns; Tab / Enter move between cells (see handleKeyDown). The markdown view shows a pipe table.
+  const cellOf = (node) => { const el = node && (node.nodeType === 1 ? node : node.parentElement); const cell = el?.closest('td, th'); return cell && editorRef.current?.contains(cell) ? cell : null }
+  function currentCell() { const sel = window.getSelection(); return sel && sel.rangeCount ? cellOf(sel.getRangeAt(0).startContainer) : null }
+  function caretIn(el, atEnd = false) {
+    const range = document.createRange(); range.selectNodeContents(el); range.collapse(!atEnd)
+    const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range)
+  }
+  const newCell = (tag) => { const c = document.createElement(tag); c.innerHTML = '<br>'; return c }
+  const tableRows = (table) => [...table.querySelectorAll('tr')].filter((r) => r.closest('table') === table)
+  function tableHtml(cols = 2, rows = 2) {
+    const line = (tag) => `<tr>${Array.from({ length: cols }, () => `<${tag}><br></${tag}>`).join('')}</tr>`
+    return `<table><thead>${line('th')}</thead><tbody>${Array.from({ length: rows }, () => line('td')).join('')}</tbody></table>`
+  }
+  /** A 2-column table (a header row and two rows) after the paragraph the selection is in; the caret goes into the first header cell. */
+  function insertTable() {
+    restoreSelection()
+    editorRef.current.focus()
+    const sel = window.getSelection()
+    let block = sel && sel.rangeCount ? sel.getRangeAt(0).startContainer : null
+    while (block && block.parentNode !== editorRef.current) block = block.parentNode
+    const tpl = document.createElement('template'); tpl.innerHTML = tableHtml()
+    const table = tpl.content.firstChild
+    if (block && block.parentNode === editorRef.current) block.after(table); else editorRef.current.append(table)
+    if (!table.nextSibling) { const p = document.createElement('p'); p.innerHTML = '<br>'; table.after(p) } // somewhere to type after it
+    tidy(editorRef.current)
+    caretIn(table.querySelector('th'))
+    closeMenu()
+    handleInput()
+  }
+  function tableAction(action) {
+    restoreSelection()
+    editorRef.current.focus()
+    const cell = currentCell()
+    if (!cell) return closeMenu()
+    const table = cell.closest('table'), row = cell.parentElement, index = cell.cellIndex
+    const rows = tableRows(table)
+    let goTo = null
+    if (action === 'row') { // a row below this one (below the header: the first body row)
+      const tr = document.createElement('tr'); for (let i = 0; i < row.cells.length; i++) tr.append(newCell('td'))
+      if (row.parentElement.nodeName === 'THEAD') (table.querySelector('tbody') || table).prepend(tr); else row.after(tr)
+      goTo = tr.cells[Math.min(index, tr.cells.length - 1)]
+    } else if (action === 'column') { // a column to the right of this one
+      for (const r of rows) { const c = newCell(r.cells[0]?.nodeName === 'TH' ? 'th' : 'td'); const at = r.cells[Math.min(index, r.cells.length - 1)]; if (at) at.after(c); else r.append(c) }
+      goTo = row.cells[index + 1]
+    } else if (action === 'delete-row') {
+      const i = rows.indexOf(row); row.remove()
+      const left = tableRows(table); goTo = left[Math.min(i, left.length - 1)]?.cells[Math.min(index, (left[Math.min(i, left.length - 1)]?.cells.length || 1) - 1)]
+    } else if (action === 'delete-column') {
+      for (const r of rows) r.cells[index]?.remove()
+      goTo = row.cells[Math.min(index, row.cells.length - 1)]
+    } else if (action === 'delete-table') goTo = null
+    if (action === 'delete-table' || !tableRows(table).some((r) => r.cells.length)) { // nothing left: the table goes, the caret to what follows
+      const next = table.nextElementSibling || table.previousElementSibling; table.remove(); if (next) caretIn(next, !table.nextElementSibling)
+    } else if (goTo) caretIn(goTo)
+    tidy(editorRef.current)
+    closeMenu()
+    handleInput()
+  }
+  /** Inside a table: Tab / Shift+Tab move between cells (a Tab at the end adds a row), Enter moves down a row (adding one at the bottom); Shift+Enter still breaks a line. */
+  function handleKeyDown(e) {
+    if (e.key !== 'Tab' && e.key !== 'Enter') return
+    if (e.key === 'Enter' && e.shiftKey) return
+    const cell = currentCell()
+    if (!cell) return
+    e.preventDefault()
+    const table = cell.closest('table'), rows = tableRows(table), row = cell.parentElement, r = rows.indexOf(row), index = cell.cellIndex
+    let goTo
+    if (e.key === 'Tab' && e.shiftKey) goTo = cell.previousElementSibling || rows[r - 1]?.cells[rows[r - 1].cells.length - 1]
+    else if (e.key === 'Tab') goTo = cell.nextElementSibling || rows[r + 1]?.cells[0]
+    else goTo = rows[r + 1]?.cells[Math.min(index, rows[r + 1].cells.length - 1)]
+    if (!goTo && !(e.key === 'Tab' && e.shiftKey)) { // past the last cell: a new row
+      const tr = document.createElement('tr'); for (let i = 0; i < row.cells.length; i++) tr.append(newCell('td'))
+      ;(table.querySelector('tbody') || table).append(tr)
+      goTo = tr.cells[e.key === 'Tab' ? 0 : Math.min(index, tr.cells.length - 1)]
+      handleInput()
+    }
+    if (goTo) caretIn(goTo, true)
+  }
+
   function handleContextMenu(e) {
     saveSelection()
 
@@ -315,9 +401,10 @@ export default function RichEditor({ value, onChange, placeholder, onUpload }) {
     const hasSelection = sel.toString().trim().length > 0
     const existingLink = getParentLink()
     const existingImage = e.target.tagName === 'IMG' ? e.target : getParentImage()
+    const existingCell = cellOf(e.target) || currentCell()
 
     // Only show custom menu when relevant — otherwise let browser menu through for spellcheck
-    if (!hasSelection && !existingLink && !existingImage) return
+    if (!hasSelection && !existingLink && !existingImage && !existingCell) return
 
     e.preventDefault()
 
@@ -327,6 +414,7 @@ export default function RichEditor({ value, onChange, placeholder, onUpload }) {
       hasSelection,
       existingLink,
       existingImage,
+      existingCell,
     })
     setInputMode(null)
     setInputUrl('')
@@ -506,7 +594,7 @@ export default function RichEditor({ value, onChange, placeholder, onUpload }) {
             <span className="editor-tools-note">{uploading || (undescribed ? `${undescribed} image${undescribed === 1 ? ' has' : 's have'} no description for screen readers yet — right-click it and choose describe image` : 'or paste or drop one in — photos are shrunk for the web')}</span>
           </>
         )}
-        {md !== null && <span className="editor-tools-note">headings are ## and ###, lists - and 1., **bold**, *italic*, [links](url)</span>}
+        {md !== null && <span className="editor-tools-note">headings are ## and ###, lists - and 1., **bold**, *italic*, [links](url), tables with | cells |</span>}
         <button type="button" className="editor-textbtn editor-md-toggle" onClick={toggleMarkdown}>{md === null ? 'show as markdown' : 'show as text'}</button>
       </div>
       {md !== null ? (
@@ -517,6 +605,7 @@ export default function RichEditor({ value, onChange, placeholder, onUpload }) {
           className="editor-body"
           contentEditable
           onInput={handleInput}
+          onKeyDown={handleKeyDown}
           onPaste={handlePaste}
           onDrop={handleDrop}
           onDragOver={(e) => { if (onUpload) e.preventDefault() }}
@@ -564,17 +653,34 @@ export default function RichEditor({ value, onChange, placeholder, onUpload }) {
             </form>
           ) : (
             <>
-              {menu.hasSelection && (
+              {menu.hasSelection && !menu.existingCell && (
                 <>
                   <button className="context-menu-item" onClick={() => applyFormat('h2')}>heading</button>
                   <button className="context-menu-item" onClick={() => applyFormat('h3')}>subheading</button>
                   <button className="context-menu-item" onClick={() => applyFormat('p')}>body text</button>
                   <button className="context-menu-item" onClick={() => applyFormat('ul')}>bulleted list</button>
                   <button className="context-menu-item" onClick={() => applyFormat('ol')}>numbered list</button>
+                </>
+              )}
+              {menu.hasSelection && (
+                <>
                   <button className="context-menu-item" onClick={() => applyFormat('bold')}>bold</button>
                   <button className="context-menu-item" onClick={() => applyFormat('italic')}>italic</button>
                   <button className="context-menu-item" onClick={() => applyFormat('clear')}>clear formatting</button>
-                  <hr className="context-menu-rule" />
+                </>
+              )}
+              {menu.hasSelection && !menu.existingCell && (
+                <button className="context-menu-item" onClick={insertTable}>add a table below</button>
+              )}
+              {menu.hasSelection && <hr className="context-menu-rule" />}
+              {menu.existingCell && (
+                <>
+                  <button className="context-menu-item" onClick={() => tableAction('row')}>add a row below</button>
+                  <button className="context-menu-item" onClick={() => tableAction('column')}>add a column to the right</button>
+                  <button className="context-menu-item" onClick={() => tableAction('delete-row')}>delete this row</button>
+                  <button className="context-menu-item" onClick={() => tableAction('delete-column')}>delete this column</button>
+                  <button className="context-menu-item" onClick={() => tableAction('delete-table')}>delete the table</button>
+                  {(menu.existingLink || menu.hasSelection) && <hr className="context-menu-rule" />}
                 </>
               )}
               {(menu.hasSelection || menu.existingLink) && (

@@ -625,6 +625,16 @@
 .article-body li, .body-full li, .editor-body li { margin: 4px 0; }
 .article-body li > p, .body-full li > p, .editor-body li > p { display: inline; }
 
+/* simple tables (2026-12-01): ruled rows, a bold header row, full width; cells wrap, so they fit a phone too */
+.article-body table, .body-full table, .editor-body table { border-collapse: collapse; width: 100%; margin: 12px 0 16px; }
+.article-body th, .article-body td, .body-full th, .body-full td, .editor-body th, .editor-body td { text-align: left; vertical-align: top; padding: 6px 12px 6px 0; border-bottom: 1px solid #46413d55; }
+.article-body th, .body-full th, .editor-body th { font-weight: bold; border-bottom: 2px solid #46413d; }
+.editor-body th, .editor-body td { min-width: 48px; }
+.article-body td p, .body-full td p, .editor-body td p, .article-body th p, .body-full th p, .editor-body th p { display: inline; }
+@media (max-width: 600px) {
+  .article-body th, .article-body td, .body-full th, .body-full td, .editor-body th, .editor-body td { padding-right: 8px; }
+}
+
 /* the editor's tools bar: add image or file (when uploads are on), notes, the markdown toggle; and the markdown view */
 .editor-tools {
   display: flex;
