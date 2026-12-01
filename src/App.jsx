@@ -13,6 +13,7 @@ import EventHorizon from './tools/eventhorizon/EventHorizon'
 import Users from './tools/users/Users'
 import ManageImages from './tools/images/ManageImages'
 import Tasklists from './tools/tasklists/Tasklists'
+import Stats from './tools/stats/Stats'
 import { me, logout } from './auth'
 import './App.css'
 
@@ -76,6 +77,7 @@ export default function App() {
           <Route path="/tools/users" element={gate(<Users />)} />
           <Route path="/tools/images" element={gate(<ManageImages />)} />
           <Route path="/tools/passkeys" element={<Navigate to="/tools/users" replace />} />
+          <Route path="/tools/stats" element={gate(<Stats />)} />
           <Route path="/tools/tasklists" element={gate(<Tasklists />)} />
           <Route path="/tools/tasklists/:id" element={gate(<Tasklists />)} />
         </Routes>

@@ -10,6 +10,7 @@ import { uploadsRouter } from './server/uploads.js'
 import { localStore } from './server/storage.js'
 import { imageLibrary } from './server/library.js'
 import sharp from 'sharp'
+import { statsCounter, statsRouter } from './server/stats.js'
 import { shareHandler } from './server/share.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -18,7 +19,7 @@ const PORT = process.env.PORT || 3000
 const DATA_DIR = process.env.SUTOMI_DATA_DIR || join(__dirname, 'data') // another folder for tests and throwaway servers
 const DATA_FILE = join(DATA_DIR, 'articles.json')
 // Sign-in is by passkey (server/auth.js). SUTOMI_PASSWORD only enrols the first one.
-const { router: authRoutes, requireAuth: auth, origins } = authRouter({
+const { router: authRoutes, requireAuth: auth, origins, signedIn } = authRouter({
   dataDir: DATA_DIR, password: process.env.SUTOMI_PASSWORD || '', apiToken: process.env.SUTOMI_API_TOKEN || '',
 })
 
@@ -49,6 +50,21 @@ app.use((req, res, next) => {
 
 app.use(express.json({ limit: '2mb' })) // interview state round-trips whole compiled plans
 app.use(express.static(join(__dirname, 'dist'), { index: false })) // `/` goes through the share handler below
+
+// Stats (server/stats.js, from Platen): page views, daily visitors, referrers, devices, countries — counted here from
+// the requests, nothing in the browser. The signed-in user and crawlers are left out. readArticles is defined below;
+// it is only called per request, after start-up.
+const stats = statsCounter({
+  file: join(DATA_DIR, 'stats.json'),
+  ownHosts: origins.map((o) => { try { return new URL(o).hostname } catch { return '' } }).filter(Boolean),
+  signedIn,
+  articleExists: (id) => readArticles().some((a) => a.id === id && a.live !== false && a.type !== 'welcome'),
+})
+app.use(stats.middleware)
+for (const sig of ['SIGTERM', 'SIGINT']) process.once(sig, () => { stats.flush(); process.exit(0) }) // write the counts before docker stops us
+app.use('/api/stats', statsRouter(stats, auth, {
+  labels: { page: (path) => { if (path === '/') return 'home'; const m = /^\/article\/(.+)$/.exec(path); return m ? readArticles().find((a) => a.id === m[1])?.title || null : null } },
+}))
 app.use('/api/auth', authRoutes)
 
 // Uploaded images and files live on the data volume (server/storage.js) and are served at /uploads; keys are random,

@@ -529,5 +529,5 @@ export function authRouter({ dataDir, password, apiToken = '', log: changeLog = 
     res.json(data.credentials.map(publicCredential))
   })
 
-  return { router, requireAuth, origins: ORIGINS }
+  return { router, requireAuth, origins: ORIGINS, signedIn: (req) => Boolean(sessionOf(req)) } // signedIn: the stats leave the signed-in user out
 }
