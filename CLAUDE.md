@@ -54,6 +54,28 @@ newsletter, attendee pages, site-text pages, the S3 store (images stay on the da
   - **Testing**: Playwright against the local server with the password bootstrap (see Sign-in). Touch: the `iPhone 13` device plus CDP `Input.dispatchTouchEvent` (touchStart / touchMove… / touchEnd), which makes real touch pointer events; `locator.tap()` for taps. Item text is in the input's `value`, not text content, so locate rows with `.tl-text[value="…"]`; measure the rename box against the heading's `boundingBox()`
 - Thinking Machine (`src/tools/thinking/`) is **deliberately non-AI**: guidance comes from a structured question flow, the user does the thinking. v2 (2026-10-19) model: a brief has one **aim** (what, who, where things are, outcome, signs) and a list of **questions**; the aim itself is a question (`isAim`). Each question is worked on in a **loop**: what you know → "what's in the way" (the **route**: clarify / find / explore / decide / test / do / open) → the route's own prompts → dated learning → what it means for the aim → exit (answered / parked / became another question) → pick the next question or stop. Routes share outputs (`brief.criteria` from clarify feeds decide; tasks from any loop become next steps). Rendered as a plain running conversation grouped by aim / focus; past answers are clickable to edit. All steps are generated from brief state by `buildSteps()` in `flow.js` (stable keys, paths into the brief); position = `brief.current` + `brief.visited`. Questions, hints, examples, help prompts and route wording all live in `flow.js` — tweak the process there, not in the components. Saved server-side as whole objects via `server/thinking.js` (`data/thinking.json`); v1 flat briefs are migrated lazily on open by `migrateV1()` (explore answers → aim loop, test answers → a linked "Will X work?" question). Never rewrite or interpret the user's words; skipped steps show as "To explore". AI guidance was considered and parked
 
+## Stats (from Platen, 2026-12-01; on the `stats` branch, merged with a merge commit so one revert takes it out)
+`/tools/stats` (`src/tools/stats/`, mirrors Platen's; `server/stats.js` mirrors Platen's `server/stats.js`): **server-side
+counting only** — no cookie, no script, no third party, so "no cookies, no tracking" holds. The middleware sits right
+after `express.static` in `server.js`, so assets never reach it. A **view** is an HTML load of `/` or `/article/<id>`
+(live, not the welcome; `classify()`); opening an article from the list is an animation inside the page, not a
+request, so it is not seen — the home view covers it. The tools, `/login`, the API and `/uploads` are nothing. Counted
+on `finish` with status 200/304. **Visitors**: sha256(secret salt + `CF-Connecting-IP`/`req.ip` + user agent) in a
+Set in memory for the day, only its size written; the salt is random on start and renewed at London midnight, so
+nothing stored can be tied to a person (a restart can count someone again that day). Device (phone/tablet/desktop)
+and country (`CF-IPCountry` — Cloudflare fronts sutomi.net, so this works in production) are noted on a visitor's
+first page load of the day; the referrer host (no www, never our own hosts) on every page load that has one.
+Crawlers (`isBot`, a UA list incl. curl/fetch/monitors and sutomi-mcp's own calls, which are API anyway) are not
+counted but add to `bots`; the signed-in user (`signedIn` from `authRouter`) is skipped entirely. Platen's
+click-through fields (`click()`, `/go/*`, sponsors) are kept in the module for parity but nothing here uses them.
+Storage `data/stats.json` (gitignored; on the volume in production) = `{ days: { 'YYYY-MM-DD': { views, visitors,
+pages, referrers, devices, countries, clicks, bots } } }`, written 15 s after a change (tmp + rename) and on
+SIGTERM/SIGINT (handler in `server.js`, so `docker stop` keeps the last minute); 400 days kept. `GET /api/stats?days=N`
+(auth; 1–400, default 30) → `summarise()`: `totals` (views, visitors = visitor-days, bots), the daily `series`,
+`pages` with titles, `referrers`, `devices`, `countries`. The page: period buttons (7 / 30 / 90 / 365), the totals,
+an SVG bar chart (views in sun yellow, visitors in brown inside), tables for pages, came from, visitors by device, by
+country. Tests: `test/stats.test.js`; end to end in the session scratchpad with curl traffic → the page.
+
 ## Sign-in (passkeys) and users
 One WebAuthn user (the site), any number of passkeys, each of which may carry a **person** (`{ name, email }`). Server `server/auth.js` (mounted at `/api/auth`, exports `requireAuth`, `groupUsers`, `inviteState`, `validPerson`, `actor`), client `src/auth.js`, page `src/tools/users/` (the users page; `/tools/passkeys` redirects there), library SimpleWebAuthn v14 (`@simplewebauthn/server` + `/browser` — check the installed `.d.ts` before changing calls; v14 takes `{ optionsJSON }` and `credential`, not the older shapes).
 - **Touch ID / Face ID required**: `userVerification: 'required'` on sign-in and enrolment, `requireUserVerification: true` when verifying; `residentKey: 'required'` so the passkey is discoverable and syncs (iCloud Keychain). The same device can't enrol twice (`excludeCredentials`).
@@ -102,6 +124,7 @@ rsync -av src/pages/Home.jsx dedibox:/data/sutomi/src/pages/Home.jsx
 - `/tools/eventhorizon/*` — Event Horizon: home, `add`, `happened`, `interview/script/:id`, `interview/node/:id`, `calendar`, `birthdays` (logged in only)
 - `/tools/tasklists` — list of tasklists (create / delete); `/tools/tasklists/:id` one list (logged in only)
 - `/tools/images` — images and files: what the data volume holds, each with its alt text and long description, where it is used, delete when unused (logged in only)
+- `/tools/stats` — views and visitors per day, pages, referrers, devices, countries, counted on the server (logged in only)
 - `/tools/users` — who can sign in: one row per person with their passkeys (add, rename in place, remove) and invitations (new sign-in link, remove access); `/tools/passkeys` redirects here (logged in only; changes need a sign-in within 10 minutes)
 - `/join/:token` — accept an invitation: makes a passkey on this device and signs in (public, rate-limited)
 
@@ -113,6 +136,7 @@ rsync -av src/pages/Home.jsx dedibox:/data/sutomi/src/pages/Home.jsx
 - `PUT /api/articles/:id` — update article, re-slugs on title change (auth)
 - `DELETE /api/articles/:id` — delete article (auth)
 - `POST /api/uploads` (a file as the raw body), `POST /api/uploads/copy { url }`, `GET /api/images`, `PUT /api/images/alt`, `PATCH|DELETE /api/images/:id` — uploads and the images library (auth); public files at `/uploads/<key>`. See Images above
+- `GET /api/stats?days=N` — the stats summary (auth); see Stats above
 - `GET /api/auth/status` (mode for the login page), `GET /api/auth/me`, `POST /api/auth/logout`, `POST /api/auth/password` (bootstrap only), `POST /api/auth/login/options|verify` (passkey sign-in, or re-verification of a live session), `GET /api/auth/passkeys`, `POST /api/auth/passkeys/options|verify`, `PATCH|DELETE /api/auth/passkeys/:id`, `PATCH /api/auth/me` (own name and email), `GET /api/auth/users`, `DELETE /api/auth/users/:email`, `GET|POST /api/auth/invites`, `DELETE /api/auth/invites/:token`, public `GET /api/auth/invites/:token` + `POST …/:token/options|verify` — router in `server/auth.js`; see Sign-in above
 - `GET|POST /api/thinking`, `GET|PUT|DELETE /api/thinking/:id` — Thinking Machine briefs (auth); `GET|POST /api/tasklists`, `GET|PUT|PATCH|DELETE /api/tasklists/:id` — tasklists (auth; PATCH merges `{ ops, name? }` per item, see Tasklists above). Both build on the generic collection router in `server/collection.js`
 - `GET /api/eh/health`, `/api/eh/interview/*`, `/api/eh/substrate/*` — Event Horizon proxy (auth), router in `server/eventhorizon.js`; needs `EVENTHORIZON_API_TOKEN` (and `EVENTHORIZON_TEST_TOKEN` for the Test space) in `.env` on the server (`SUTOMI_PASSWORD` is no longer there); `X-EH-Space: default|test` picks the space

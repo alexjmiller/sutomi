@@ -9,6 +9,7 @@ const tools = [
   { name: 'event horizon', description: 'control the future - become a master of time', path: '/tools/eventhorizon' },
   { name: 'images', description: 'photos and files in the articles, with their descriptions', path: '/tools/images' },
   { name: 'users', description: 'who can sign in here, their passkeys and invitations', path: '/tools/users' },
+  { name: 'stats', description: 'views and visitors, counted on the server - no cookies, no tracking', path: '/tools/stats' },
 ]
 
 export default function Dashboard() {
