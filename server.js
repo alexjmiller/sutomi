@@ -105,8 +105,8 @@ function uniqueSlug(title, articles) {
   return `${slug}-${i}`
 }
 
-function stripHtml(html) {
-  return html.replace(/<[^>]*>/g, ' ').replace(/&[^;]+;/g, ' ').replace(/\s+/g, ' ').trim() // a space where a tag was, so cells and items don't run together
+function stripHtml(html) { // a summary: tables are left out (their cells read as nonsense), a space where a tag was
+  return html.replace(/<table[\s\S]*?<\/table>/gi, ' ').replace(/<[^>]*>/g, ' ').replace(/&[^;]+;/g, ' ').replace(/\s+/g, ' ').trim()
 }
 
 function makePreview(body, maxLen = 200) {

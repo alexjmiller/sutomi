@@ -10,6 +10,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ESC[c])
 /** Plain text from article HTML, cut at a word boundary with an ellipsis. */
 export function summarise(html, max = 160) {
   const text = String(html || '')
+    .replace(/<table[\s\S]*?<\/table>/gi, ' ') // a table's cells make no sense in a description
     .replace(/<[^>]*>/g, ' ')
     .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
     .replace(/\s+/g, ' ')
