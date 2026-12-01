@@ -249,12 +249,13 @@ export default function RichEditor({ value, onChange, placeholder, onUpload }) {
     }
   }
 
-  /** Block styles for the selected lines, lists, and italic for the selected words. */
+  /** Block styles for the selected lines, lists, and bold / italic for the selected words. */
   function applyFormat(kind) {
     restoreSelection()
     editorRef.current.focus()
     const lists = listsInSelection()
-    if (kind === 'italic') document.execCommand('italic')
+    if (kind === 'bold') document.execCommand('bold') // toggles, like italic; the browser makes <b>, which tidy() keeps
+    else if (kind === 'italic') document.execCommand('italic')
     else if (kind === 'ul') document.execCommand('insertUnorderedList') // toggles: a second time takes the list off
     else if (kind === 'ol') document.execCommand('insertOrderedList')
     else if (lists.length) unlist(lists, kind === 'clear' ? 'p' : kind, kind === 'clear') // the browser would merge the items into one block
@@ -570,6 +571,7 @@ export default function RichEditor({ value, onChange, placeholder, onUpload }) {
                   <button className="context-menu-item" onClick={() => applyFormat('p')}>body text</button>
                   <button className="context-menu-item" onClick={() => applyFormat('ul')}>bulleted list</button>
                   <button className="context-menu-item" onClick={() => applyFormat('ol')}>numbered list</button>
+                  <button className="context-menu-item" onClick={() => applyFormat('bold')}>bold</button>
                   <button className="context-menu-item" onClick={() => applyFormat('italic')}>italic</button>
                   <button className="context-menu-item" onClick={() => applyFormat('clear')}>clear formatting</button>
                   <hr className="context-menu-rule" />
