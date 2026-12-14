@@ -14,11 +14,14 @@
 }
 
 /* Header */
+/* On wide screens the header, the page and the footer share one centred column of at most 1280px (from Platen,
+   2026-12-14): the side padding grows with the window beyond that, so the header line still runs the full width while
+   its contents and the page sit together in the middle rather than against the left edge. Phones: the rules at the foot. */
 .header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 16px 32px;
+  padding: 16px max(32px, calc((100% - 1280px) / 2));
   border-bottom: 2px solid #46413d;
 }
 
@@ -64,14 +67,14 @@
 
 /* Footer */
 .footer {
-  padding: 32px;
+  padding: 32px max(32px, calc((100% - 1280px) / 2));
   margin-top: auto;
   font-size: 16px;
 }
 
 /* Page content */
 .page {
-  padding: 32px;
+  padding: 32px max(32px, calc((100% - 1280px) / 2));
   flex: 1;
 }
 
@@ -324,6 +327,14 @@
 
 .login-input::placeholder {
   color: #46413d80;
+}
+
+/* a visible label above the box (from Platen, 2026-12-14), in place of placeholder text that vanished as you typed */
+.login-label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 16px;
 }
 
 .login-button {
@@ -784,6 +795,29 @@
 }
 
 .editor-btn.delete:hover {
+  background: #d4532b;
+  border-color: #d4532b;
+  color: #faf5e4;
+}
+
+.editor-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* The primary action on a page is a filled button (from Platen, 2026-12-14): the sign-in buttons, Publish / Save in
+   the organiser forms (.editor-btn.publish). Every other button stays an outline, so the one that matters stands out.
+   Hover and focus go the link red. */
+.login-button.primary,
+.editor-btn.publish {
+  background: #46413d;
+  color: #faf5e4;
+}
+
+.login-button.primary:hover,
+.login-button.primary:focus-visible,
+.editor-btn.publish:hover:not(:disabled),
+.editor-btn.publish:focus-visible:not(:disabled) {
   background: #d4532b;
   border-color: #d4532b;
   color: #faf5e4;

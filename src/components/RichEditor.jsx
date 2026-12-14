@@ -420,6 +420,42 @@ export default function RichEditor({ value, onChange, placeholder, onUpload }) {
     setInputUrl('')
   }
 
+  /** The tools bar's "format…" button (from Platen, 2026-12-14): the same menu as a right-click, for what is selected or
+   *  for the link, image or table cell at the caret — for anyone who hasn't found the right-click, and for phones and
+   *  tablets, which have no right-click and whose long press selects words instead. With the caret in plain text and
+   *  nothing selected, the block around it is selected first, so the block styles have something to work on. */
+  function openMenuFromBar(e) {
+    const el = editorRef.current
+    if (!el) return
+    const button = e.currentTarget.getBoundingClientRect() // the menu opens under the button, where the eye is
+    if (!el.contains(document.activeElement)) { el.focus(); restoreSelection() }
+    const sel = window.getSelection()
+    if (!sel.rangeCount || !el.contains(sel.anchorNode)) {
+      const r = document.createRange(); r.selectNodeContents(el); r.collapse(true); sel.removeAllRanges(); sel.addRange(r)
+    }
+    if (sel.toString().trim() === '' && !getParentLink() && !getParentImage() && !currentCell()) {
+      let node = sel.anchorNode
+      while (node && node !== el && !(node.nodeType === 1 && ['P', 'H2', 'H3', 'LI', 'BLOCKQUOTE'].includes(node.tagName))) node = node.parentNode
+      if (!node || node === el) node = el.firstElementChild
+      if (!node || !node.textContent.trim()) return
+      const r = document.createRange(); r.selectNodeContents(node); sel.removeAllRanges(); sel.addRange(r)
+    }
+    saveSelection()
+    const existingImage = getParentImage()
+    const existingLink = getParentLink()
+    const existingCell = currentCell()
+    setMenu({
+      x: Math.min(Math.max(button.left, 8), window.innerWidth - 340),
+      y: Math.min(button.bottom + 4, window.innerHeight - 120),
+      hasSelection: sel.toString().trim().length > 0,
+      existingLink,
+      existingImage,
+      existingCell,
+    })
+    setInputMode(null)
+    setInputUrl('')
+  }
+
   function closeMenu() {
     setMenu(null)
     setInputMode(null)
@@ -587,11 +623,12 @@ export default function RichEditor({ value, onChange, placeholder, onUpload }) {
   return (
     <div className="rich-editor-wrap">
       <div className="editor-tools">
+        {md === null && <button type="button" className="editor-textbtn" onPointerDown={(e) => e.preventDefault()} onClick={openMenuFromBar}>format…</button>}
         {onUpload && md === null && (
           <>
             <button type="button" className="editor-textbtn" onClick={() => { saveSelection(); fileRef.current?.click() }}>add image or file</button>
             <input ref={fileRef} type="file" accept="image/*,.pdf,.fig,.zip,.pptx,.key,.txt,.csv,.ics,.md,.docx,.xlsx,.sketch" multiple hidden onChange={(e) => { insertFiles([...e.target.files]); e.target.value = '' }} />
-            <span className="editor-tools-note">{uploading || (undescribed ? `${undescribed} image${undescribed === 1 ? ' has' : 's have'} no description for screen readers yet — right-click it and choose describe image` : 'or paste or drop one in — photos are shrunk for the web')}</span>
+            <span className="editor-tools-note">{uploading || (undescribed ? `${undescribed} image${undescribed === 1 ? ' has' : 's have'} no description for screen readers yet — right-click it and choose describe image` : 'headings, lists, bold and links: select text and right-click, or press format — images can be pasted or dropped in too')}</span>
           </>
         )}
         {md !== null && <span className="editor-tools-note">headings are ## and ###, lists - and 1., **bold**, *italic*, [links](url), tables with | cells |</span>}

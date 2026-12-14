@@ -118,7 +118,7 @@ export default function Users() {
   return (
     <main className="page us-page" id="main">
       <Link to="/dashboard" className="back-link">&lt; dashboard</Link>
-      <h1 className="article-heading">users</h1>
+      <h1 className="article-heading">Users</h1>
       <div className="us-intro">
         <p>Everyone here is an <b>admin</b>: they can edit anything on the site and manage the other users. Each person signs in with a passkey (Touch ID, Face ID, a passcode or a password manager); one synced through iCloud Keychain works on all their Apple devices. A new device for yourself is a sign-in link from your own row.</p>
         {readOnly && <p className="us-muted">You are signed in with the password, so this page is read-only until a passkey exists.</p>}

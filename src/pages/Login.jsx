@@ -54,10 +54,10 @@ export default function Login({ user, onLogin }) {
   return (
     <main className="page">
       <Link to="/" className="back-link">&lt; back</Link>
-      <h1 className="article-heading">login</h1>
+      <h1 className="article-heading">Login</h1>
       {mode === 'passkey' && (
         <div className="login-form">
-          <button type="button" className="login-button" onClick={usePasskey} disabled={busy}>
+          <button type="button" className="login-button primary" onClick={usePasskey} disabled={busy}>
             {busy ? 'checking…' : 'sign in with passkey'}
           </button>
           <p className="login-hint">Touch ID, Face ID or your device passcode — no password here.</p>
@@ -66,15 +66,18 @@ export default function Login({ user, onLogin }) {
       )}
       {mode === 'password' && (
         <form onSubmit={usePassword} className="login-form">
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="password"
-            className="login-input"
-            autoFocus
-          />
-          <button type="submit" className="login-button" disabled={busy}>enter</button>
+          <label className="login-label">
+            Password
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="login-input"
+              autoFocus
+              autoComplete="current-password"
+            />
+          </label>
+          <button type="submit" className="login-button primary" disabled={busy}>enter</button>
           <p className="login-hint">No passkey yet. Sign in with the password once and add one; the password then stops working.</p>
           {error && <p className="login-error">{error}</p>}
         </form>
