@@ -649,11 +649,13 @@
 /* the editor's tools bar: add image or file (when uploads are on), notes, the markdown toggle; and the markdown view */
 .editor-tools {
   display: flex;
+  flex-wrap: wrap; /* a label or the note takes the next line whole rather than breaking mid-word (from Platen, 2026-12-14) */
   align-items: center;
-  gap: 12px;
+  gap: 4px 12px;
   font-size: 14px;
   margin-bottom: 6px;
 }
+.editor-tools .editor-textbtn { white-space: nowrap; }
 .editor-tools-note { color: var(--muted); }
 .editor-textbtn {
   font-family: var(--font-body);
