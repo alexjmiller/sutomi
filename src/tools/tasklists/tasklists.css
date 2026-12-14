@@ -34,16 +34,16 @@
 .tl-input:focus-visible { background-image: var(--tl-line-red); }
 
 .tl-text-btn { border: none; padding: 4px 0; cursor: pointer; }
-.tl-text-btn:hover, .tl-text-btn:focus-visible { color: #d4532b; }
+.tl-text-btn:hover, .tl-text-btn:focus-visible { color: var(--link); }
 .tl-text-btn.quiet { font-size: 16px; color: #46413d99; }
-.tl-text-btn.danger { color: #d4532b; }
+.tl-text-btn.danger { color: var(--link); }
 
 /* Index of lists */
 .tl-lists { list-style: none; padding: 0; margin: 0; }
 .tl-lists-item { background: var(--tl-line-light) repeat-x left bottom / 320px 6px; padding-bottom: 4px; }
 .tl-lists-row { align-items: baseline; flex-wrap: wrap; gap: 8px 16px; padding: 10px 0; }
 .tl-lists-name { font-size: 20px; color: #46413d; text-decoration: none; flex: 1; min-width: 0; }
-.tl-lists-name:hover { color: #d4532b; }
+.tl-lists-name:hover { color: var(--link); }
 .tl-confirm { display: flex; gap: 10px; align-items: baseline; white-space: nowrap; font-size: 16px; margin-left: auto; } /* drops to its own line when the row is narrow */
 
 /* List page */
@@ -65,7 +65,7 @@
 .tl-swipe { position: relative; overflow: hidden; touch-action: pan-y; }
 .tl-under { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 12px; font-size: 16px; opacity: 0; pointer-events: none; }
 .tl-swipe.swiping .tl-under { transition: opacity 0.15s; } /* fades in while held; gone at once when the row settles */
-.tl-under.delete { color: #d4532b; justify-content: flex-start; }
+.tl-under.delete { color: var(--link); justify-content: flex-start; }
 .tl-under.park { color: #46413d; justify-content: flex-end; }
 .tl-swipe.swiping > .tl-row { background: #faf5e4; }
 .tl-swipe.swipe-right .tl-under.delete, .tl-swipe.swipe-left .tl-under.park { opacity: 0.5; }
@@ -112,7 +112,7 @@
 .tl-action { font-size: 16px; padding: 2px 8px; border: none; color: transparent; cursor: pointer; transition: color 0.15s; }
 .tl-item:hover .tl-action, .tl-action:focus-visible { color: #46413d99; }
 .tl-item:hover .tl-action.park:hover { color: #46413d; }
-.tl-item:hover .tl-action.delete:hover { color: #d4532b; }
+.tl-item:hover .tl-action.delete:hover { color: var(--link); }
 
 .tl-parked { margin-top: 36px; }
 .tl-parked-heading {

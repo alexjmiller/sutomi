@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getStats } from './api'
+import { dayText } from '../../../server/dates.js'
 import './stats.css'
 
 // The sutomi edition of Platen's stats page (~/Projects/letstalkux/src/tools/stats/Stats.jsx): the same totals,
@@ -10,7 +11,6 @@ const DEVICE = { phone: 'phones', tablet: 'tablets', desktop: 'desktops and lapt
 const n = (v) => new Intl.NumberFormat('en-GB').format(v || 0)
 const countryName = (code) => { try { return new Intl.DisplayNames(['en-GB'], { type: 'region' }).of(code) } catch { return code } }
 /** 'Tue 1 Dec 2026' from YYYY-MM-DD */
-const dayText = (date) => new Date(`${date}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).replace(',', '')
 
 /** Views per day as bars, with the day's visitors drawn inside each bar. Pure SVG, the site's colours. */
 function Chart({ series }) {

@@ -6,6 +6,7 @@
 // Each action is one op: applied locally at once, sent to the server, which merges it into the stored
 // list and answers with the result — so two devices on the same list don't overwrite each other.
 import { useState, useEffect, useRef } from 'react'
+import { dateText } from '../../../server/dates.js'
 import { Link, useParams, useNavigate } from 'react-router-dom'
 import { listLists, getList, createList, deleteList, patchList } from './api'
 import { split, summary, priorityOf, applyOp, opAdd, opToggle, opCycle, opText, opPark, opRemove } from './lists'
@@ -17,7 +18,7 @@ export default function Tasklists() {
   return id ? <ListPage id={id} /> : <ListIndex />
 }
 
-const fmtDate = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+const fmtDate = (iso) => dateText(iso)
 
 function ListIndex() {
   const [lists, setLists] = useState(null)

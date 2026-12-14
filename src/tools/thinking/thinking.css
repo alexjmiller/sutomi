@@ -34,7 +34,7 @@
 
 .tm-save.error {
   opacity: 1;
-  color: #d4532b;
+  color: var(--link);
 }
 
 /* The running conversation */
@@ -95,7 +95,7 @@
 }
 
 .tm-flag {
-  color: #d4532b;
+  color: var(--link);
   font-style: normal;
   font-size: 16px;
 }
@@ -126,7 +126,7 @@
 
 .tm-note {
   font-size: 16px;
-  color: #d4532b;
+  color: var(--link);
   margin-bottom: 8px;
 }
 
@@ -256,7 +256,7 @@
 .tm-x:hover:not(:disabled),
 .tm-x:focus-visible {
   opacity: 1;
-  color: #d4532b;
+  color: var(--link);
 }
 
 .tm-x:disabled {
@@ -348,7 +348,7 @@
 .tm-add-btn:hover,
 .tm-text-btn:hover,
 .tm-text-btn:focus-visible {
-  color: #d4532b;
+  color: var(--link);
 }
 
 .tm-inline-actions {
@@ -588,7 +588,7 @@
 
 .tm-waiting {
   font-size: 16px;
-  color: #d4532b;
+  color: var(--link);
 }
 
 .tm-list-sub {

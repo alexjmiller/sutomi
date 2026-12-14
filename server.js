@@ -1,4 +1,5 @@
 import express from 'express'
+import { localiseLinks } from './server/sitelinks.js'
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'fs'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
@@ -72,7 +73,10 @@ app.use('/api/auth', authRoutes)
 // each file's alt text and description and writes them into every <img> on the way out of the API (annotateBody).
 const store = localStore(join(DATA_DIR, 'uploads'))
 const library = imageLibrary(join(DATA_DIR, 'images.json'), { store })
-const annotateBody = (a, { editor = false } = {}) => (a && typeof a.body === 'string' ? { ...a, body: library.annotate(a.body, { describe: !editor }) } : a)
+// Links to this site in a body become paths with no new-tab target on the way out (server/sitelinks.js, from Platen
+// 2026-12-14), whatever host the address was typed on, so stored bodies need no rewriting.
+const OWN_HOSTS = [...new Set([...origins.map((o) => { try { return new URL(o).hostname } catch { return '' } }), 'sutomi.net', 'www.sutomi.net'].filter(Boolean))]
+const annotateBody = (a, { editor = false } = {}) => (a && typeof a.body === 'string' ? { ...a, body: localiseLinks(library.annotate(a.body, { describe: !editor }), { hosts: OWN_HOSTS }) } : a)
 app.use('/uploads', express.static(join(DATA_DIR, 'uploads'), {
   index: false, immutable: true, maxAge: '365d',
   setHeaders: (res, path) => { if (!/.(webp|png|jpe?g|gif|avif)$/i.test(path)) res.setHeader('Content-Disposition', 'attachment') },

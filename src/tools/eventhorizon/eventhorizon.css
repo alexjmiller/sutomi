@@ -24,7 +24,7 @@
 
 .eh-problem {
   font-size: 16px;
-  color: #d4532b;
+  color: var(--link);
 }
 
 .eh-h {
@@ -111,7 +111,7 @@
   padding: 0;
   text-decoration: underline;
   cursor: pointer;
-  color: #d4532b;
+  color: var(--link);
   font-size: 16px;
 }
 
@@ -121,7 +121,7 @@
 }
 
 .eh-danger {
-  color: #d4532b;
+  color: var(--link);
 }
 
 .eh-x {
@@ -259,7 +259,7 @@
 
 .eh-bot.eh-err {
   font-size: 18px;
-  color: #d4532b;
+  color: var(--link);
 }
 
 .eh-user {
@@ -271,7 +271,7 @@
 
 .eh-added {
   font-size: 16px;
-  color: #d4532b;
+  color: var(--link);
 }
 
 .eh-thinking {
@@ -408,7 +408,7 @@
 }
 
 .eh-review-list .eh-err {
-  color: #d4532b;
+  color: var(--link);
 }
 
 /* Calendar */
@@ -531,7 +531,7 @@ button.eh-cell {
 }
 
 .eh-cell.today .eh-daynum {
-  color: #d4532b;
+  color: var(--link);
   text-decoration: underline;
 }
 
@@ -784,7 +784,7 @@ button.eh-cell {
 }
 
 .eh-day-h.today {
-  color: #d4532b;
+  color: var(--link);
   opacity: 1;
 }
 
@@ -1262,5 +1262,5 @@ button.eh-cell {
 }
 
 .eh-bday-soon {
-  color: #d4532b;
+  color: var(--link);
 }

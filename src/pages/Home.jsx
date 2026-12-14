@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { getLiveArticles, getWelcome } from '../articles'
+import { dateText } from '../../server/dates.js'
 import ArticleBody from '../components/ArticleBody'
 
 export default function Home() {
@@ -143,7 +144,7 @@ export default function Home() {
                 <span className="article-title">{a.title}</span>
 
                 {isActive && expanded && (
-                  <span className={`article-date squeezed show`}>{a.date}</span>
+                  <span className={`article-date squeezed show`}>{dateText(a.date)}</span>
                 )}
 
                 <ArticleBody preview={a.preview} html={a.body} mode={bodyMode(isActive)} />

@@ -1,7 +1,7 @@
 /* Users: one row per person across the full page width, cream/brown like the rest of the tools (from Platen) */
 .us-intro { max-width: 820px; margin: 16px 0 28px; }
 .us-intro p { font-size: 17px; line-height: 1.5; margin: 0 0 12px; }
-.us-warning { color: #d4532b; margin: 0 0 16px; max-width: 820px; }
+.us-warning { color: var(--link); margin: 0 0 16px; max-width: 820px; }
 .us-bootstrap { margin-bottom: 32px; }
 .us-sub { font-size: 15px; color: var(--muted); }
 .us-note { margin: 12px 0 0; }
@@ -28,7 +28,7 @@
 
 .us-actions { flex-direction: row; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; }
 .us-confirm { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
-.us-text { font-family: var(--font-body); font-size: 16px; color: #d4532b; background: none; border: none; padding: 0; cursor: pointer; text-decoration: underline; white-space: nowrap; }
+.us-text { font-family: var(--font-body); font-size: 16px; color: var(--link); background: none; border: none; padding: 0; cursor: pointer; text-decoration: underline; white-space: nowrap; }
 .us-text:disabled { opacity: 0.5; cursor: default; }
 .us-text:focus-visible, .us-keyname:focus-visible { outline: 3px solid #F9CF42; outline-offset: 2px; }
 

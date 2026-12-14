@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { dateText } from '../../../server/dates.js'
 import { getImages, updateImage, deleteImage } from './api'
 import { upload, ACCEPT } from '../../uploads'
 import './images.css'
@@ -14,7 +15,7 @@ const FILTERS = [
 ]
 
 const size = (n) => (!n ? '' : n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`)
-const when = (iso) => (iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '')
+const when = (iso) => dateText(iso)
 const needs = (e) => e.kind === 'image' && !e.decorative && !e.alt
 export const status = (e) => (e.kind !== 'image' ? null : e.decorative ? ['decorative', 'quiet'] : e.alt ? ['described', 'live'] : ['no description yet', 'todo'])
 

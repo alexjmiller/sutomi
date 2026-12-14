@@ -1,5 +1,6 @@
 // Thinking Machine — route component: list of briefs, or one brief as a conversation.
 import { useState, useEffect } from 'react'
+import { dateText } from '../../../server/dates.js'
 import { Link, useParams, useNavigate } from 'react-router-dom'
 import { listBriefs, createBrief, deleteBrief } from './api'
 import { emptyBrief, briefTitle, inProgress, openQuestions } from './flow'
@@ -57,7 +58,7 @@ function BriefList() {
               return (
                 <li key={b.id} className="manage-item tm-list-sub">
                   <Link to={`/tools/thinking/${b.id}`} className="manage-article-name">{titleOf(b)}</Link>
-                  <span className="tm-muted">{new Date(b.updatedAt).toLocaleDateString('en-GB')}</span>
+                  <span className="tm-muted">{dateText(b.updatedAt)}</span>
                   {active.length > 0 && <span className="tm-waiting">in progress: {active.map((q) => (q.isAim ? 'the aim' : q.text)).join(', ')}</span>}
                   {open > 0 && <span className="tm-muted">{open} to explore</span>}
                   <button type="button" className="manage-status draft" onClick={() => remove(b)}>delete</button>

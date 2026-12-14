@@ -3,11 +3,12 @@
 // Face ID if the current sign-in is more than a few minutes old; the bootstrap password session can only look.
 // The sutomi edition of Platen's users page (~/Projects/letstalkux/src/tools/users).
 import { useState, useEffect } from 'react'
+import { dateText } from '../../../server/dates.js'
 import { Link } from 'react-router-dom'
 import { listUsers, removeUser, addPasskey, removePasskey, renamePasskey, withFreshSignIn, deviceName, me, updateMe, createInvite, joinUrl } from '../../auth'
 import './users.css'
 
-const fmt = (ms) => (ms ? new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'never')
+const fmt = (ms) => (ms ? dateText(new Date(ms).toISOString()) : 'never')
 const INVITE_DAYS = 7
 
 export default function Users() {

@@ -4,6 +4,17 @@ import { useRef, useState, useEffect, useCallback } from 'react'
 import { markdownToHtml, htmlToMarkdown, looksLikeMarkdown } from './markdown'
 import { describeImage, copyImage } from '../uploads'
 import { imageClasses, imageFormat, withFormat, LAYOUTS, SIZES } from './imageformat'
+import { isInternal, localiseHref } from '../../server/sitelinks.js'
+
+/** The hosts a typed or pasted address may name and still mean this site (the one the editor is open on). */
+const ownHosts = () => (typeof window !== 'undefined' && window.location ? [window.location.hostname] : [])
+
+/** Points a link at `url`: an address on this site becomes a path and opens in the same tab, anything else opens a new tab. */
+function setHref(a, url) {
+  const href = localiseHref(url, ownHosts())
+  a.setAttribute('href', href)
+  if (isInternal(href)) { a.removeAttribute('target'); a.removeAttribute('rel') } else { a.target = '_blank'; a.rel = 'noopener' }
+}
 
 // What pasted HTML may keep: the article's own vocabulary, nothing else (no inline styles, no spans).
 const KEEP = new Set(['P', 'BR', 'H2', 'H3', 'B', 'STRONG', 'I', 'EM', 'A', 'IMG', 'UL', 'OL', 'LI', 'BLOCKQUOTE', 'TABLE', 'THEAD', 'TBODY', 'TR', 'TH', 'TD'])
@@ -28,7 +39,7 @@ export function cleanHtml(html) {
       if (tag === 'BR') { out += '<br>'; continue }
       const inner = walk(child, inCell)
       if (!KEEP.has(tag)) { out += inner; continue }
-      if (tag === 'A') { out += child.getAttribute('href') ? `<a href="${child.getAttribute('href')}" target="_blank" rel="noopener">${inner}</a>` : inner; continue }
+      if (tag === 'A') { const href = localiseHref(child.getAttribute('href') || '', ownHosts()); out += href ? `<a href="${href}"${isInternal(href) ? '' : ' target="_blank" rel="noopener"'}>${inner}</a>` : inner; continue } // own-host links become same-tab paths (from Platen, 2026-12-14)
       if (!inner.trim() && tag !== 'LI') continue // drop empty blocks that pasting leaves behind
       out += `<${tag.toLowerCase()}>${inner}</${tag.toLowerCase()}>`
     }
@@ -586,16 +597,14 @@ export default function RichEditor({ value, onChange, placeholder, onUpload }) {
       return
     } else {
       if (menu.existingLink) {
-        menu.existingLink.href = url
+        setHref(menu.existingLink, url)
       } else {
         const sel = window.getSelection()
         if (sel.rangeCount > 0) {
           const range = sel.getRangeAt(0)
           const selectedText = range.toString()
           const a = document.createElement('a')
-          a.href = url
-          a.target = '_blank'
-          a.rel = 'noopener'
+          setHref(a, url)
           a.textContent = selectedText || url
           range.deleteContents()
           range.insertNode(a)

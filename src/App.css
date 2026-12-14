@@ -2,6 +2,8 @@
 :root {
   --font-body: 'Alexabet5', monospace;
   --muted: #46413d99;
+  --link: #b9431b; /* links and warnings in text (from Platen, 2026-12-14): 5.0:1 on the cream, where the sun red #d4532b is 3.8:1
+                      and under WCAG AA's 4.5:1; the sun red stays for fills, borders and the gradient */
 }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 
@@ -14,14 +16,13 @@
 }
 
 /* Header */
-/* On wide screens the header, the page and the footer share one centred column of at most 1280px (from Platen,
-   2026-12-14): the side padding grows with the window beyond that, so the header line still runs the full width while
-   its contents and the page sit together in the middle rather than against the left edge. Phones: the rules at the foot. */
+/* Left-aligned on every screen, unlike Platen's centred column: the article animation grows from the left edge and
+   reads best there (Alexander, 2026-12-14); the open article is held to a reading measure instead (.body-full). */
 .header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 16px max(32px, calc((100% - 1280px) / 2));
+  padding: 16px 32px;
   border-bottom: 2px solid #46413d;
 }
 
@@ -67,14 +68,14 @@
 
 /* Footer */
 .footer {
-  padding: 32px max(32px, calc((100% - 1280px) / 2));
+  padding: 32px;
   margin-top: auto;
   font-size: 16px;
 }
 
 /* Page content */
 .page {
-  padding: 32px max(32px, calc((100% - 1280px) / 2));
+  padding: 32px;
   flex: 1;
 }
 
@@ -220,6 +221,7 @@
 
 /* Full body: HTML with paragraph spacing, unrolls via clip-path */
 .body-full {
+  max-width: 680px; /* a reading measure of ~70 characters (from Platen, 2026-12-14); the preview above it stays full width */
   line-height: 1.6;
   transition: opacity 0.3s ease, clip-path 0.5s ease-out;
 }
@@ -326,7 +328,7 @@
 }
 
 .login-input::placeholder {
-  color: #46413d80;
+  color: var(--muted);
 }
 
 /* a visible label above the box (from Platen, 2026-12-14), in place of placeholder text that vanished as you typed */
@@ -354,7 +356,7 @@
 }
 
 .login-error {
-  color: #d4532b;
+  color: var(--link);
   font-size: 16px;
 }
 
@@ -362,7 +364,7 @@
 .join-form .join-intro { font-size: 18px; margin: 0 0 16px; }
 
 .login-hint {
-  color: #46413d99;
+  color: var(--muted);
   font-size: 16px;
   max-width: 420px;
 }
@@ -469,7 +471,7 @@
 }
 
 .manage-status.draft {
-  color: #46413d80;
+  color: var(--muted);
 }
 
 .new-article-btn {
@@ -494,6 +496,7 @@
   flex-direction: column;
   gap: 16px;
   flex: 1;
+  max-width: 760px; /* a little wider than the page's 680px measure, so the text wraps about as it will on the page */
   min-width: 0;
 }
 
@@ -529,18 +532,16 @@
 
 .editor-body:empty::before {
   content: attr(data-placeholder);
-  color: #46413d80;
+  color: var(--muted);
   pointer-events: none;
 }
 
-.editor-body a {
-  color: #d4532b;
-  text-decoration: underline;
-}
-
+/* Links inside text look the same everywhere: the welcome text, articles and the editor (from Platen, 2026-12-14) */
+.editor-body a,
+.intro a,
 .article-body a,
 .body-full a {
-  color: #d4532b;
+  color: var(--link);
   text-decoration: underline;
 }
 
@@ -779,7 +780,7 @@
 /* what happened after Save / Publish / Delete, beside the buttons */
 .editor-saved { font-size: 16px; color: var(--muted); }
 .editor-saved a { text-decoration: underline; }
-.editor-saved.error { color: #d4532b; }
+.editor-saved.error { color: var(--link); }
 
 .editor-btn {
   font-family: 'Alexabet5', monospace;
@@ -820,8 +821,8 @@
 .login-button.primary:focus-visible,
 .editor-btn.publish:hover:not(:disabled),
 .editor-btn.publish:focus-visible:not(:disabled) {
-  background: #d4532b;
-  border-color: #d4532b;
+  background: var(--link);
+  border-color: var(--link);
   color: #faf5e4;
 }
 

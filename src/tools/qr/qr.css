@@ -47,7 +47,7 @@
 }
 
 .qr-error {
-  color: #d4532b;
+  color: var(--link);
   font-size: 16px;
   margin-top: 8px;
 }
