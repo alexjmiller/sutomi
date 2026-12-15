@@ -12,6 +12,8 @@ services:
       - EVENTHORIZON_TEST_TOKEN=${EVENTHORIZON_TEST_TOKEN:-}
       # Server-to-server access for sutomi-mcp (Authorization: Bearer); never used by the browser
       - SUTOMI_API_TOKEN=${SUTOMI_API_TOKEN:-}
+      # Feedbakkr feedback widget (public site key); unset = no widget, no third-party script
+      - FEEDBAKKR_SITE_ID=${FEEDBAKKR_SITE_ID:-}
       # Event Horizon containers share the proxy network; talk to them directly rather than via Cloudflare
       - EH_API_URL=http://eventhorizon-api:3000
       - EH_INTERVIEW_URL=http://eventhorizon-interview:3000

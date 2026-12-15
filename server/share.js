@@ -31,7 +31,12 @@ const isoDate = (d) => {
  * Express handler serving dist/index.html with share tags for the requested path:
  * `/article/:slug` → that live article; anything else → the site (welcome text as the description).
  */
-export function shareHandler({ indexFile, origin, readArticles, siteName = 'sutomi', image = '/share.png', fallback = 'the personal site of Alexander Miller' }) {
+/** The Feedbakkr widget (feedbakkr.io), only when a site key is set: the page carries the public key in a meta tag and
+ *  main.jsx then loads the widget's chunk from our own bundle, so no third-party script — the CSP in server.js only has
+ *  to allow connections to this host. */
+export const FEEDBAKKR_API = 'https://api.feedbakkr.io'
+
+export function shareHandler({ indexFile, origin, readArticles, siteName = 'sutomi', image = '/share.png', fallback = 'the personal site of Alexander Miller', feedbackSiteId = '' }) {
   let cached = null
   const read = () => {
     if (process.env.NODE_ENV === 'production') return (cached ??= readFileSync(indexFile, 'utf-8'))
@@ -63,6 +68,7 @@ export function shareHandler({ indexFile, origin, readArticles, siteName = 'suto
       ['name', 'twitter:title', title],
       ['name', 'twitter:description', description],
       ['name', 'twitter:image', origin + image],
+      feedbackSiteId && ['name', 'sutomi-feedbakkr', feedbackSiteId],
     ]
       .filter((t) => t && t[2])
       .map(([attr, name, value]) => `    <meta ${attr}="${name}" content="${esc(value)}" />`)

@@ -12,7 +12,7 @@ import { localStore } from './server/storage.js'
 import { imageLibrary } from './server/library.js'
 import sharp from 'sharp'
 import { statsCounter, statsRouter } from './server/stats.js'
-import { shareHandler } from './server/share.js'
+import { shareHandler, FEEDBAKKR_API } from './server/share.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const app = express()
@@ -24,6 +24,8 @@ const { router: authRoutes, requireAuth: auth, origins, signedIn } = authRouter(
   dataDir: DATA_DIR, password: process.env.SUTOMI_PASSWORD || '', apiToken: process.env.SUTOMI_API_TOKEN || '',
 })
 
+const FEEDBAKKR_SITE_ID = String(process.env.FEEDBAKKR_SITE_ID || '').trim() // the feedback widget's public site key; empty = no widget
+
 app.set('trust proxy', 1) // Traefik in front: req.ip is the visitor, for rate limiting
 app.disable('x-powered-by')
 
@@ -32,7 +34,7 @@ app.disable('x-powered-by')
 app.use((req, res, next) => {
   res.setHeader('Content-Security-Policy', [
     "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' https: data: blob:",
-    "font-src 'self'", "connect-src 'self'", "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'",
+    "font-src 'self'", `connect-src 'self'${FEEDBAKKR_SITE_ID ? ` ${FEEDBAKKR_API}` : ''}`, "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'",
   ].join('; '))
   res.setHeader('X-Content-Type-Options', 'nosniff')
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
@@ -205,8 +207,8 @@ app.use('/api/tasklists', auth, tasklistsRouter(join(DATA_DIR, 'tasklists.json')
 app.use('/api/eh', auth, eventHorizonRouter())
 
 // SPA fallback — index.html with social-preview tags for the page being shared (server/share.js)
-app.get('/{*splat}', shareHandler({ indexFile: join(__dirname, 'dist', 'index.html'), origin: origins[0], readArticles }))
+app.get('/{*splat}', shareHandler({ indexFile: join(__dirname, 'dist', 'index.html'), origin: origins[0], readArticles, feedbackSiteId: FEEDBAKKR_SITE_ID }))
 
 app.listen(PORT, () => {
-  console.log(`sutomi running on port ${PORT}`)
+  console.log(`sutomi running on port ${PORT}${FEEDBAKKR_SITE_ID ? ' with the Feedbakkr widget' : ''}`)
 })

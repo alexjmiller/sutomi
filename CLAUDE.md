@@ -76,6 +76,18 @@ SIGTERM/SIGINT (handler in `server.js`, so `docker stop` keeps the last minute);
 an SVG bar chart (views in sun yellow, visitors in brown inside), tables for pages, came from, visitors by device, by
 country. Tests: `test/stats.test.js`; end to end in the session scratchpad with curl traffic → the page.
 
+## Feedbakkr widget (2026-12-15, from Platen)
+Feedbakkr is Alexander's own product (feedbakkr.io, `~/Projects/feedbakkr`): feedback pinned to page elements. When
+`FEEDBAKKR_SITE_ID` (a public `fbk_pk_…` site key, in `/data/sutomi/.env` and passed through `docker-compose.yml`) is set,
+`shareHandler` adds `<meta name="sutomi-feedbakkr" content="fbk_pk_…">` to every page; `main.jsx` reads it and lazy-loads
+`src/Feedback.jsx` (the React SDK `@magicowls/feedbakkr-react` 0.5.3), a separate Vite chunk fetched only when the key is
+there — no third-party script, `script-src` stays `'self'`; the CSP only adds `https://api.feedbakkr.io` to `connect-src`
+while the key is set. The provider is rendered **beside** `App` with no children inside `<Suspense fallback={null}>` (never
+with the app as the fallback and again as the child: that redraws the whole page when the chunk arrives). Unset the key
+and the chunk, the CSP exception and the launcher all go. The SDK reports its own version (`?sdk=react@0.5.3`) to the
+Feedbakkr dashboard; no visitor data. Mirrors letstalkux (`src/Feedback.jsx`, `main.jsx`, `server/seo.js`'s `feedbackTags`);
+keep the SDK version in step between the two. Test: the meta-tag case in `test/share.test.js`.
+
 ## From Platen's UX review (2026-12-14)
 Both groups of letstalkux's UX fixes are here (the second ported first, then the first):
 - **The first group (2026-12-14):** one text-link style — `.intro a`, `.article-body a`, `.body-full a`, `.editor-body a`
