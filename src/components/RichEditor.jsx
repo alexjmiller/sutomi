@@ -386,6 +386,11 @@ export default function RichEditor({ value, onChange, placeholder, onUpload }) {
   }
   /** Inside a table: Tab / Shift+Tab move between cells (a Tab at the end adds a row), Enter moves down a row (adding one at the bottom); Shift+Enter still breaks a line. */
   function handleKeyDown(e) {
+    // ⌘B / ⌘I (Ctrl on Windows and Linux) are the menu's bold / italic (2026-12-15): left to the browser, Safari answered
+    // with a styled span that the clean-up strips, so the shortcut seemed dead; this way every browser gives <b> / <i>
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && ['b', 'i'].includes(e.key.toLowerCase())) {
+      e.preventDefault(); saveSelection(); applyFormat(e.key.toLowerCase() === 'b' ? 'bold' : 'italic'); return
+    }
     if (e.key !== 'Tab' && e.key !== 'Enter') return
     if (e.key === 'Enter' && e.shiftKey) return
     const cell = currentCell()
@@ -637,7 +642,7 @@ export default function RichEditor({ value, onChange, placeholder, onUpload }) {
           <>
             <button type="button" className="editor-textbtn" onClick={() => { saveSelection(); fileRef.current?.click() }}>add image or file</button>
             <input ref={fileRef} type="file" accept="image/*,.pdf,.fig,.zip,.pptx,.key,.txt,.csv,.ics,.md,.docx,.xlsx,.sketch" multiple hidden onChange={(e) => { insertFiles([...e.target.files]); e.target.value = '' }} />
-            <span className="editor-tools-note">{uploading || (undescribed ? `${undescribed} image${undescribed === 1 ? ' has' : 's have'} no description for screen readers yet — right-click it and choose describe image` : 'headings, lists, bold and links: select text and right-click, or press format — images can be pasted or dropped in too')}</span>
+            <span className="editor-tools-note">{uploading || (undescribed ? `${undescribed} image${undescribed === 1 ? ' has' : 's have'} no description for screen readers yet — right-click it and choose describe image` : 'headings, lists, bold and links: select text and right-click, or press format (⌘B / ⌘I for bold and italic) — images can be pasted or dropped in too')}</span>
           </>
         )}
         {md !== null && <span className="editor-tools-note">headings are ## and ###, lists - and 1., **bold**, *italic*, [links](url), tables with | cells |</span>}
