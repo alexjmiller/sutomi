@@ -1,6 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { summarise } from '../server/share.js'
+import { summarise, buildNotice, VERSION } from '../server/share.js'
+
+test('the build notice names the site, the version and what it is built on', () => {
+  assert.equal(buildNotice('0.0.1'), '<!-- sutomi 0.0.1 — built on Platen by Alexander Miller -->')
+  assert.match(VERSION, /^\d+\.\d+\.\d+$/)
+})
 
 test('summarise: plain text, tables left out, a space where a tag was, cut at a word', () => {
   assert.equal(summarise('<p>Here is a table</p><table><thead><tr><th>this</th><th>that</th></tr></thead><tbody><tr><td>1</td><td>2</td></tr></tbody></table><ul><li>one</li><li>two</li></ul>'), 'Here is a table one two')

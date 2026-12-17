@@ -92,7 +92,7 @@ export default function Users() {
     if (confirm === u.key) {
       return (
         <span className="us-confirm">
-          {u.state === 'active' ? 'remove their access?' : 'withdraw the invitation?'}
+          {u.state === 'active' ? 'revoke their access?' : 'withdraw the invitation?'}
           <button type="button" className="us-text" onClick={() => dropUser(u)} disabled={busy}>yes</button>
           <button type="button" className="us-text" onClick={() => setConfirm(null)} disabled={busy}>no</button>
         </span>
@@ -111,7 +111,7 @@ export default function Users() {
       <>
         {u.invite?.state === 'open' && <button type="button" className="us-text" onClick={() => copy(u.key, joinUrl(u.invite.token))}>copy link</button>}
         <button type="button" className="us-text" onClick={() => newLink(u)} disabled={busy}>{u.state === 'active' ? 'new sign-in link' : 'new link'}</button>
-        <button type="button" className="us-text" onClick={() => setConfirm(u.key)} disabled={busy}>{u.state === 'active' ? 'remove access' : 'withdraw'}</button>
+        <button type="button" className="us-text" onClick={() => setConfirm(u.key)} disabled={busy}>{u.state === 'active' ? 'revoke access' : 'withdraw'}</button>
       </>
     )
   }
@@ -208,7 +208,7 @@ export default function Users() {
       )}
 
       <p className="us-muted us-foot">
-        A passkey's name comes from where it lives (iCloud Keychain, a password manager) unless you type one; click a name to change it. Someone who has lost every device can be sent a new sign-in link from their row. If every passkey is lost, clearing the passkey file on the server reopens password sign-in.
+        A passkey's name comes from where it lives (iCloud Keychain, a password manager) unless you type one; select a name to change it. Someone who has lost every device can be sent a new sign-in link from their row. If every passkey is lost, clearing the passkey file on the server reopens password sign-in.
       </p>
     </main>
   )

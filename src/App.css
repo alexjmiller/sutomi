@@ -545,6 +545,27 @@
   text-decoration: underline;
 }
 
+/* A link made into a button in the editor (class="btn", from Platen 2026-12-17): the look of the site's own buttons
+   (.login-button, .editor-btn), in the editor and on the page alike. In markdown: [text](url "button"). */
+.editor-body a.btn,
+.article-body a.btn,
+.body-full a.btn,
+.intro a.btn {
+  display: inline-block;
+  font-family: 'Alexabet5', monospace;
+  font-size: 18px;
+  padding: 8px 12px;
+  margin-top: 4px;
+  border: 2px solid #46413d;
+  color: #46413d;
+  text-decoration: none;
+}
+.article-body a.btn:hover, .body-full a.btn:hover, .intro a.btn:hover,
+.article-body a.btn:focus-visible, .body-full a.btn:focus-visible, .intro a.btn:focus-visible {
+  background: #46413d;
+  color: #faf5e4;
+}
+
 .article-body img,
 .body-full img,
 .editor-body img {
@@ -644,7 +665,18 @@
 .editor-body th, .editor-body td { min-width: 48px; }
 .article-body td p, .body-full td p, .editor-body td p, .article-body th p, .body-full th p, .editor-body th p { display: inline; }
 @media (max-width: 600px) {
-  .article-body th, .article-body td, .body-full th, .body-full td, .editor-body th, .editor-body td { padding-right: 8px; }
+  /* a wide table scrolls sideways within the page width instead of being clipped (from Platen, 2026-12-17) */
+  .article-body table, .body-full table, .editor-body table {
+    display: block; overflow-x: auto; max-width: 100%; -webkit-overflow-scrolling: touch;
+    /* scroll shadows: a soft shade at an edge with more table beyond it, gone when scrolled to that end — the cream
+       covers (background-attachment local, moving with the content) slide over the fixed shades */
+    background:
+      linear-gradient(90deg, #faf5e4 40%, rgba(250, 245, 228, 0)) left / 48px 100% no-repeat local,
+      linear-gradient(270deg, #faf5e4 40%, rgba(250, 245, 228, 0)) right / 48px 100% no-repeat local,
+      linear-gradient(90deg, rgba(70, 65, 61, 0.22), rgba(70, 65, 61, 0)) left / 16px 100% no-repeat scroll,
+      linear-gradient(270deg, rgba(70, 65, 61, 0.22), rgba(70, 65, 61, 0)) right / 16px 100% no-repeat scroll;
+  }
+  .article-body th, .article-body td, .body-full th, .body-full td, .editor-body th, .editor-body td { padding-right: 12px; min-width: 150px; }
 }
 
 /* the editor's tools bar: add image or file (when uploads are on), notes, the markdown toggle; and the markdown view */

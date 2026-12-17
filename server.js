@@ -12,7 +12,7 @@ import { localStore } from './server/storage.js'
 import { imageLibrary } from './server/library.js'
 import sharp from 'sharp'
 import { statsCounter, statsRouter } from './server/stats.js'
-import { shareHandler, FEEDBAKKR_API } from './server/share.js'
+import { shareHandler, FEEDBAKKR_API, VERSION } from './server/share.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const app = express()
@@ -210,5 +210,5 @@ app.use('/api/eh', auth, eventHorizonRouter())
 app.get('/{*splat}', shareHandler({ indexFile: join(__dirname, 'dist', 'index.html'), origin: origins[0], readArticles, feedbackSiteId: FEEDBAKKR_SITE_ID }))
 
 app.listen(PORT, () => {
-  console.log(`sutomi running on port ${PORT}${FEEDBAKKR_SITE_ID ? ' with the Feedbakkr widget' : ''}`)
+  console.log(`sutomi ${VERSION}, built on Platen by Alexander Miller — running on port ${PORT}${FEEDBAKKR_SITE_ID ? ' with the Feedbakkr widget' : ''}`)
 })

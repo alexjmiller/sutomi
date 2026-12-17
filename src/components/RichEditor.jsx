@@ -39,7 +39,7 @@ export function cleanHtml(html) {
       if (tag === 'BR') { out += '<br>'; continue }
       const inner = walk(child, inCell)
       if (!KEEP.has(tag)) { out += inner; continue }
-      if (tag === 'A') { const href = localiseHref(child.getAttribute('href') || '', ownHosts()); out += href ? `<a href="${href}"${isInternal(href) ? '' : ' target="_blank" rel="noopener"'}>${inner}</a>` : inner; continue } // own-host links become same-tab paths (from Platen, 2026-12-14)
+      if (tag === 'A') { const btn = /\bbtn\b/.test(child.getAttribute('class') || '') ? ' class="btn"' : ''; const href = localiseHref(child.getAttribute('href') || '', ownHosts()); out += href ? `<a${btn} href="${href}"${isInternal(href) ? '' : ' target="_blank" rel="noopener"'}>${inner}</a>` : inner; continue } // class="btn" = a link shown as a button (from Platen, 2026-12-17); own-host links become same-tab paths (2026-12-14)
       if (!inner.trim() && tag !== 'LI') continue // drop empty blocks that pasting leaves behind
       out += `<${tag.toLowerCase()}>${inner}</${tag.toLowerCase()}>`
     }
@@ -61,6 +61,7 @@ export default function RichEditor({ value, onChange, placeholder, onUpload }) {
   const [undescribed, setUndescribed] = useState(0) // images in the text without an alt attribute
   const [inputMode, setInputMode] = useState(null) // 'link' | 'image'
   const [inputUrl, setInputUrl] = useState('')
+  const [asButton, setAsButton] = useState(false) // the link being added is a button (class="btn")
   const [md, setMd] = useState(null) // the markdown view's text while it is open, else null
   const savedSelection = useRef(null)
   const menuRef = useRef(null) // the open context menu, measured after each render to keep it on screen
@@ -503,9 +504,19 @@ export default function RichEditor({ value, onChange, placeholder, onUpload }) {
     setInputUrl('')
   }
 
-  function handleAddLink() {
+  function handleAddLink(button = false) {
     setInputUrl(menu.existingLink ? menu.existingLink.getAttribute('href') || '' : '') // as written, not the browser's absolute form
+    setAsButton(button === true)
     setInputMode('link')
+  }
+
+  /** A link shown as a button (class="btn", styled like the site's buttons) ⇄ a plain link. In markdown: [text](url "button"). */
+  function toggleButton() {
+    const a = menu.existingLink
+    a.classList.toggle('btn')
+    if (!a.getAttribute('class')) a.removeAttribute('class')
+    handleInput()
+    closeMenu()
   }
 
   function handleAddImage() {
@@ -635,6 +646,7 @@ export default function RichEditor({ value, onChange, placeholder, onUpload }) {
           const selectedText = range.toString()
           const a = document.createElement('a')
           setHref(a, url)
+          if (asButton) a.className = 'btn'
           a.textContent = selectedText || url
           range.deleteContents()
           range.insertNode(a)
@@ -721,7 +733,7 @@ export default function RichEditor({ value, onChange, placeholder, onUpload }) {
                 value={inputUrl}
                 onChange={(e) => setInputUrl(e.target.value)}
                 placeholder={inputMode === 'alt' ? 'what the image shows, in a sentence' : inputMode === 'image' ? '/image.svg' : 'https://'}
-                aria-label={inputMode === 'alt' ? 'description for screen readers' : inputMode === 'image' ? 'image address' : 'link address'}
+                aria-label={inputMode === 'alt' ? 'description for screen readers' : inputMode === 'image' ? 'image address' : asButton ? 'button address' : 'link address'}
                 className={`context-link-input ${inputMode === 'alt' ? 'wide' : ''}`}
                 autoFocus
               />
@@ -761,9 +773,15 @@ export default function RichEditor({ value, onChange, placeholder, onUpload }) {
                 </>
               )}
               {(menu.hasSelection || menu.existingLink) && (
-                <button className="context-menu-item" onClick={handleAddLink}>
+                <button className="context-menu-item" onClick={() => handleAddLink(false)}>
                   {menu.existingLink ? 'edit link' : 'add link'}
                 </button>
+              )}
+              {menu.hasSelection && !menu.existingLink && (
+                <button className="context-menu-item" onClick={() => handleAddLink(true)}>add button</button>
+              )}
+              {menu.existingLink && (
+                <button className="context-menu-item" onClick={toggleButton}>{menu.existingLink.classList.contains('btn') ? 'make it a plain link' : 'make it a button'}</button>
               )}
               {menu.existingLink && (
                 <button className="context-menu-item" onClick={handleRemoveLink}>

@@ -19,9 +19,11 @@
 .manage-status.todo { color: #c0391b; }
 
 .us-keys { gap: 10px; }
-.us-key { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: baseline; }
-.us-key .us-sub { grid-column: 1; }
-.us-keyremove { grid-column: 2; grid-row: 1; font-size: 15px; }
+/* name · remove on the first line, the facts under both: "remove" sits just after the name, at the top of the cell, so it
+   lines up with the action links in the next column (from Platen, 2026-12-17) */
+.us-key { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: start; }
+.us-key .us-sub { grid-column: 1 / -1; }
+.us-keyremove { grid-column: 2; grid-row: 1; justify-self: start; font-size: 15px; }
 .us-keyname { font-family: var(--font-body); font-size: 17px; color: #46413d; background: none; border: none; padding: 0; text-align: left; cursor: text; }
 .us-keyname:hover { text-decoration: underline dotted; }
 .us-rename { font-size: 16px; padding: 2px 6px; max-width: 260px; }

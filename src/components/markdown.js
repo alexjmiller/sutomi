@@ -10,6 +10,7 @@ const escape = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', 
 
 const renderer = {
   checkbox({ checked }) { return checked ? '☑ ' : '☐ ' },
+  link({ href, title, tokens }) { const inner = this.parser.parseInline(tokens); return `<a href="${escape(href)}"${title === 'button' ? ' class="btn"' : title ? ` title="${escape(title)}"` : ''}>${inner}</a>` }, // the title slot "button" = a link shown as a button (from Platen, 2026-12-17)
   image({ href, text, title }) { const cls = imageClasses(title); return `<img src="${escape(href)}"${text ? ` alt="${escape(text)}"` : ''}${cls ? ` class="${cls}"` : ''}>` }, // the title slot carries the editor's layout/size classes
   hr() { return '' },
   code({ text }) { return `<p>${escape(text).replace(/\n/g, '<br>')}</p>\n` },
@@ -49,7 +50,7 @@ function inline(node, inList) {
     else if (c.nodeType !== 1) continue
     else if (c.nodeName === 'B' || c.nodeName === 'STRONG') out += `**${inline(c, inList)}**`
     else if (c.nodeName === 'I' || c.nodeName === 'EM') out += `*${inline(c, inList)}*`
-    else if (c.nodeName === 'A') out += `[${inline(c, inList)}](${c.getAttribute('href') || ''})`
+    else if (c.nodeName === 'A') out += `[${inline(c, inList)}](${c.getAttribute('href') || ''}${/\bbtn\b/.test(c.getAttribute('class') || '') ? ' "button"' : ''})`
     else if (c.nodeName === 'IMG') { const cls = imageClasses(c.getAttribute('class')); out += `![${c.getAttribute('alt') || ''}](${c.getAttribute('src') || ''}${cls ? ` "${cls}"` : ''})` }
     else if (c.nodeName === 'BR') out += inList ? ' ' : '\n'
     else if (c.nodeName === 'UL' || c.nodeName === 'OL') continue // a nested list is handled by list()

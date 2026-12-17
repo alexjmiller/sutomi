@@ -240,8 +240,8 @@ function Row({ item, onChange, focusAdd }) {
             className={`tl-flag ${priority}`}
             role="button"
             tabIndex={0}
-            title={`priority: ${priority} — click to change`}
-            aria-label={`priority: ${priority}. click to change`}
+            title={`priority: ${priority} — select to change`}
+            aria-label={`priority: ${priority}. select to change`}
             onClick={cycle}
             onKeyDown={keyAct(cycle)}
           >

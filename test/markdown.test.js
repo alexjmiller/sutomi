@@ -45,3 +45,11 @@ test('tables: cells keep inline marks, an empty cell gets a <br> for the caret, 
   assert.equal(looksLikeMarkdown('| a | b |\n| --- | --- |\n| 1 | 2 |'), true)
   assert.equal(looksLikeMarkdown('the | character once'), false)
 })
+
+test('a button link round-trips: [text](url "button") ⇄ <a class="btn"> (from Platen, 2026-12-17)', async () => {
+  const { htmlToMarkdown } = await import('../src/components/markdown.js')
+  const html = markdownToHtml('Visit the [shop](https://example.org/shop "button") today.')
+  assert.match(html, /<a href="https:\/\/example\.org\/shop" class="btn">shop<\/a>/)
+  assert.match(markdownToHtml('A [plain](https://example.org/) link.'), /<a href="https:\/\/example\.org\/">plain<\/a>/)
+  if (typeof htmlToMarkdown === 'function' && typeof document !== 'undefined') assert.equal(htmlToMarkdown(html), 'Visit the [shop](https://example.org/shop "button") today.')
+})

@@ -3,6 +3,15 @@
 // The card is deliberately compact (`twitter:card: summary`, a square image): the sutomi logo and
 // wordmark as a thumbnail, then the title of what is being shared and a line of its text.
 import { readFileSync } from 'fs'
+import { createRequire } from 'module'
+
+/** The site's version, from package.json (bumped with `npm version`). */
+export const VERSION = createRequire(import.meta.url)('../package.json').version
+
+/** The first line of every served page, after the doctype (from Platen, 2026-12-17): what this is, which build, and
+ *  what it is built on — for anyone who views the source. */
+export const buildNotice = (version) => `<!-- sutomi ${version} — built on Platen by Alexander Miller -->`
+export const BUILD_NOTICE = buildNotice(VERSION)
 
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ESC[c])
@@ -75,6 +84,7 @@ export function shareHandler({ indexFile, origin, readArticles, siteName = 'suto
       .join('\n')
 
     let html = read().replace(/\s*<\/head>/, `\n${tags}\n  </head>`)
+    html = html.replace(/^<!doctype html>/i, (doctype) => `${doctype}\n${BUILD_NOTICE}`)
     if (article) html = html.replace('<title>sutomi</title>', `<title>${esc(title)} · ${siteName}</title>`)
     res.setHeader('Content-Type', 'text/html; charset=utf-8')
     res.send(html)
