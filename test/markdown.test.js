@@ -19,7 +19,7 @@ test('markdown becomes the article vocabulary; what it lacks degrades to text', 
   assert.match(html, /<li>☑ done<\/li>\s*<li>☐ todo<\/li>/)
   assert.match(html, /<blockquote><p>quote<\/p>\s*<p>nested<\/p>\s*<\/blockquote>/)
   assert.match(html, /<p>x = 1<br>\*\*not bold\*\*<\/p>/)
-  assert.doesNotMatch(html, /<hr|<del|<code|<pre|<input|align=/)
+  assert.doesNotMatch(html, /<del|<code|<pre|<input|align=/)
   assert.match(html, /<table><thead><tr><th>A<\/th><th>B<\/th><\/tr><\/thead><tbody><tr><td>1<\/td><td>2<\/td><\/tr><\/tbody><\/table>/)
   assert.match(html, /<a href="https:\/\/example.com" title="t">Visit<\/a>/)
   assert.match(html, /<img src="\/p.png" alt="pic">/) // the title goes: the editor keeps src and alt only
@@ -52,4 +52,9 @@ test('a button link round-trips: [text](url "button") ⇄ <a class="btn"> (from 
   assert.match(html, /<a href="https:\/\/example\.org\/shop" class="btn">shop<\/a>/)
   assert.match(markdownToHtml('A [plain](https://example.org/) link.'), /<a href="https:\/\/example\.org\/">plain<\/a>/)
   if (typeof htmlToMarkdown === 'function' && typeof document !== 'undefined') assert.equal(htmlToMarkdown(html), 'Visit the [shop](https://example.org/shop "button") today.')
+})
+
+test('a rule becomes a separator both ways (from Platen, 2026-12-17)', () => {
+  assert.equal(markdownToHtml('one\n\n---\n\ntwo').replace(/\n/g, ''), '<p>one</p><hr><p>two</p>')
+  assert.equal(markdownToHtml('***').trim(), '<hr>')
 })

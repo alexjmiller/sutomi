@@ -4,7 +4,7 @@ import { imageClasses } from './imageformat.js'
 // Markdown ⇄ the article's own vocabulary (heading, subheading, body text, bold, italic, links, images, lists,
 // blockquote, simple tables, line breaks). What the vocabulary lacks degrades to text: code becomes plain text (a block
 // keeps its lines), strikethrough loses its markers, task boxes become ☑ / ☐, a nested blockquote
-// is flattened into its parent, a rule is dropped. Six heading levels fold to two in cleanHtml (h1 → h2, h4–h6 → h3).
+// is flattened into its parent, a rule (---) is a separator, <hr>. Six heading levels fold to two in cleanHtml (h1 → h2, h4–h6 → h3).
 
 const escape = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
 
@@ -12,7 +12,7 @@ const renderer = {
   checkbox({ checked }) { return checked ? '☑ ' : '☐ ' },
   link({ href, title, tokens }) { const inner = this.parser.parseInline(tokens); return `<a href="${escape(href)}"${title === 'button' ? ' class="btn"' : title ? ` title="${escape(title)}"` : ''}>${inner}</a>` }, // the title slot "button" = a link shown as a button (from Platen, 2026-12-17)
   image({ href, text, title }) { const cls = imageClasses(title); return `<img src="${escape(href)}"${text ? ` alt="${escape(text)}"` : ''}${cls ? ` class="${cls}"` : ''}>` }, // the title slot carries the editor's layout/size classes
-  hr() { return '' },
+  hr() { return '<hr>\n' }, // a separator, as the editor's "add a separator below" (from Platen, 2026-12-17)
   code({ text }) { return `<p>${escape(text).replace(/\n/g, '<br>')}</p>\n` },
   codespan({ text }) { return text }, // already escaped by the tokenizer
   del({ tokens }) { return this.parser.parseInline(tokens) },
@@ -72,6 +72,7 @@ function blocks(node) {
     else if (tag === 'BLOCKQUOTE') out += blocks(c).trim().split('\n').map((l) => `> ${l}`).join('\n') + '\n\n'
     else if (tag === 'TABLE') out += table(c) + '\n'
     else if (tag === 'BR') out += '\n'
+    else if (tag === 'HR') out += '---\n\n'
     else if (['B', 'STRONG', 'I', 'EM', 'A', 'IMG'].includes(tag)) out += inline({ childNodes: [c] }) + '\n\n'
     else out += blocks(c)
   }

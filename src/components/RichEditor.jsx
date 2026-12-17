@@ -17,7 +17,7 @@ function setHref(a, url) {
 }
 
 // What pasted HTML may keep: the article's own vocabulary, nothing else (no inline styles, no spans).
-const KEEP = new Set(['P', 'BR', 'H2', 'H3', 'B', 'STRONG', 'I', 'EM', 'A', 'IMG', 'UL', 'OL', 'LI', 'BLOCKQUOTE', 'TABLE', 'THEAD', 'TBODY', 'TR', 'TH', 'TD'])
+const KEEP = new Set(['P', 'BR', 'HR', 'H2', 'H3', 'B', 'STRONG', 'I', 'EM', 'A', 'IMG', 'UL', 'OL', 'LI', 'BLOCKQUOTE', 'TABLE', 'THEAD', 'TBODY', 'TR', 'TH', 'TD'])
 const CELL = new Set(['TD', 'TH'])
 const IN_CELL_BLOCKS = new Set(['P', 'DIV', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'LI', 'UL', 'OL', 'BLOCKQUOTE', 'TABLE', 'THEAD', 'TBODY', 'TR']) // a cell holds text only: blocks inside it become lines
 const RENAME = { H1: 'H2', H4: 'H3', H5: 'H3', H6: 'H3', DIV: 'P' }
@@ -37,6 +37,7 @@ export function cleanHtml(html) {
       if (CELL.has(tag)) { const inner = walk(child, true).replace(/(<br>)+$/, ''); out += `<${tag.toLowerCase()}>${inner || '<br>'}</${tag.toLowerCase()}>`; continue } // an empty cell keeps a <br> so the caret can land in it
       if (tag === 'IMG') { const alt = child.getAttribute('alt'); const cls = imageClasses(child.getAttribute('class')); out += child.src ? `<img src="${attr(child.getAttribute('src'))}"${alt === null ? '' : ` alt="${attr(alt)}"`}${cls ? ` class="${cls}"` : ''}>` : ''; continue }
       if (tag === 'BR') { out += '<br>'; continue }
+      if (tag === 'HR') { if (!inCell) out += '<hr>'; continue } // a separator (from Platen, 2026-12-17); none inside a table cell
       const inner = walk(child, inCell)
       if (!KEEP.has(tag)) { out += inner; continue }
       if (tag === 'A') { const btn = /\bbtn\b/.test(child.getAttribute('class') || '') ? ' class="btn"' : ''; const href = localiseHref(child.getAttribute('href') || '', ownHosts()); out += href ? `<a${btn} href="${href}"${isInternal(href) ? '' : ' target="_blank" rel="noopener"'}>${inner}</a>` : inner; continue } // class="btn" = a link shown as a button (from Platen, 2026-12-17); own-host links become same-tab paths (2026-12-14)
@@ -110,11 +111,17 @@ export default function RichEditor({ value, onChange, placeholder, onUpload }) {
     const before = node.textContent.slice(0, sel.anchorOffset).replace(/\u00a0/g, ' ') // Chrome types a trailing space as nbsp
     let block = node.parentNode
     while (block !== editorRef.current && !['P', 'DIV', 'H2', 'H3', 'LI', 'BLOCKQUOTE'].includes(block.nodeName)) block = block.parentNode
-    const marker = /^(#{1,6}|[-*+]|1[.)]|>) $/.exec(before)
+    const marker = /^(#{1,6}|[-*+]|1[.)]|>|---) $/.exec(before) // "--- " on a line of its own = a separator (from Platen, 2026-12-17)
     if (block === editorRef.current && node.parentNode === editorRef.current) block = node // the first line of an empty editor has no <p> yet: the text node is the block
     if (marker && block !== editorRef.current && block.nodeName !== 'LI' && block.textContent.replace(/\u00a0/g, ' ') === before) {
       // swap the block for the new one ourselves — execCommand leaves the caret somewhere else
       const m = marker[1]
+      if (m === '---') {
+        const hr = document.createElement('hr'), p = document.createElement('p'); p.append(document.createElement('br'))
+        block.replaceWith(hr, p)
+        const caret = document.createRange(); caret.setStart(p, 0); caret.collapse(true); sel.removeAllRanges(); sel.addRange(caret)
+        return
+      }
       const made = document.createElement(m[0] === '#' ? (m.length <= 2 ? 'h2' : 'h3') : m === '>' ? 'blockquote' : m[0] === '1' ? 'ol' : 'ul')
       const target = made.nodeName === 'UL' || made.nodeName === 'OL' ? made.appendChild(document.createElement('li')) : made
       target.append(document.createElement('br'))
@@ -211,7 +218,7 @@ export default function RichEditor({ value, onChange, placeholder, onUpload }) {
   function tidy(root) {
     root.querySelectorAll('span').forEach((s) => s.replaceWith(...s.childNodes))
     root.querySelectorAll('[style]').forEach((e) => e.removeAttribute('style'))
-    const BLOCKS = ['P', 'UL', 'OL', 'H1', 'H2', 'H3', 'BLOCKQUOTE', 'DIV', 'TABLE']
+    const BLOCKS = ['P', 'UL', 'OL', 'H1', 'H2', 'H3', 'BLOCKQUOTE', 'DIV', 'TABLE', 'HR']
     const isBlock = (n) => n.nodeType === 1 && BLOCKS.includes(n.nodeName)
     let p
     while ((p = [...root.querySelectorAll('p')].find((x) => [...x.childNodes].some(isBlock)))) p.replaceWith(...p.childNodes)
@@ -366,6 +373,22 @@ export default function RichEditor({ value, onChange, placeholder, onUpload }) {
     if (!table.nextSibling) { const p = document.createElement('p'); p.innerHTML = '<br>'; table.after(p) } // somewhere to type after it
     tidy(editorRef.current)
     caretIn(table.querySelector('th'))
+    closeMenu()
+    handleInput()
+  }
+  /** A separator (<hr>) after the block the selection is in, with a paragraph after it to type in (from Platen, 2026-12-17). */
+  function insertSeparator() {
+    restoreSelection()
+    editorRef.current.focus()
+    const sel = window.getSelection()
+    let block = sel && sel.rangeCount ? sel.getRangeAt(0).startContainer : null
+    while (block && block.parentNode !== editorRef.current) block = block.parentNode
+    const hr = document.createElement('hr')
+    if (block && block.parentNode === editorRef.current) block.after(hr); else editorRef.current.append(hr)
+    let next = hr.nextSibling
+    if (!next || next.nodeName !== 'P') { next = document.createElement('p'); next.innerHTML = '<br>'; hr.after(next) }
+    tidy(editorRef.current)
+    caretIn(next)
     closeMenu()
     handleInput()
   }
@@ -759,7 +782,10 @@ export default function RichEditor({ value, onChange, placeholder, onUpload }) {
                 </>
               )}
               {menu.hasSelection && !menu.existingCell && (
-                <button className="context-menu-item" onClick={insertTable}>add a table below</button>
+                <>
+                  <button className="context-menu-item" onClick={insertTable}>add a table below</button>
+                  <button className="context-menu-item" onClick={insertSeparator}>add a separator below</button>
+                </>
               )}
               {menu.hasSelection && <hr className="context-menu-rule" />}
               {menu.existingCell && (
