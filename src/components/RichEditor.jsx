@@ -1,6 +1,6 @@
 // The article editor: the sutomi edition of Platen's RichEditor (~/Projects/letstalkux/src/components/RichEditor.jsx).
 // Keep the two in step; only the tools-bar button class differs (editor-textbtn here, event-textbtn there).
-import { useRef, useState, useEffect, useCallback } from 'react'
+import { useRef, useState, useEffect, useLayoutEffect, useCallback } from 'react'
 import { markdownToHtml, htmlToMarkdown, looksLikeMarkdown } from './markdown'
 import { describeImage, copyImage } from '../uploads'
 import { imageClasses, imageFormat, withFormat, LAYOUTS, SIZES } from './imageformat'
@@ -63,6 +63,7 @@ export default function RichEditor({ value, onChange, placeholder, onUpload }) {
   const [inputUrl, setInputUrl] = useState('')
   const [md, setMd] = useState(null) // the markdown view's text while it is open, else null
   const savedSelection = useRef(null)
+  const menuRef = useRef(null) // the open context menu, measured after each render to keep it on screen
   const emitted = useRef(null) // the last HTML we sent up, so a value change from outside can be told apart
 
   useEffect(() => {
@@ -298,15 +299,27 @@ export default function RichEditor({ value, onChange, placeholder, onUpload }) {
     }
   }
 
+  /** The link at the selection: the <a> around the caret, or — when a whole link is selected (a double-click, a drag that
+   *  starts outside it, the format button's block selection) so the anchor node sits outside the <a> — the one link the
+   *  selection covers. A selection that takes in more text than the link is not "on" it (from Platen, 2026-12-17). */
   function getParentLink() {
     const sel = window.getSelection()
     if (!sel.rangeCount) return null
-    let node = sel.anchorNode
-    while (node && node !== editorRef.current) {
-      if (node.tagName === 'A') return node
-      node = node.parentNode
+    const up = (node) => {
+      while (node && node !== editorRef.current) {
+        if (node.tagName === 'A') return node
+        node = node.parentNode
+      }
+      return null
     }
-    return null
+    const around = up(sel.anchorNode) || up(sel.focusNode)
+    if (around) return around
+    const range = sel.getRangeAt(0)
+    if (range.collapsed || !editorRef.current) return null
+    const links = [...editorRef.current.querySelectorAll('a')].filter((a) => range.intersectsNode(a))
+    if (links.length !== 1) return null
+    const selected = sel.toString().trim()
+    return selected && links[0].textContent.trim().includes(selected) ? links[0] : null
   }
 
   function getParentImage() {
@@ -472,6 +485,18 @@ export default function RichEditor({ value, onChange, placeholder, onUpload }) {
     setInputUrl('')
   }
 
+  // The menu opens where it was asked for (the pointer, the format button, an image) and is then pulled back inside the
+  // window once its real size is known: near the bottom of the window the lower items were cut off (from Platen,
+  // 2026-12-17). Runs again when the box inside it changes (a link field, the image panel), since those are taller.
+  useLayoutEffect(() => {
+    const el = menuRef.current
+    if (!menu || !el) return
+    const margin = 8
+    const { width, height } = el.getBoundingClientRect()
+    el.style.left = `${Math.max(margin, Math.min(menu.x, window.innerWidth - width - margin))}px`
+    el.style.top = `${Math.max(margin, Math.min(menu.y, window.innerHeight - height - margin))}px`
+  }, [menu, inputMode])
+
   function closeMenu() {
     setMenu(null)
     setInputMode(null)
@@ -479,7 +504,7 @@ export default function RichEditor({ value, onChange, placeholder, onUpload }) {
   }
 
   function handleAddLink() {
-    setInputUrl(menu.existingLink ? menu.existingLink.href : '')
+    setInputUrl(menu.existingLink ? menu.existingLink.getAttribute('href') || '' : '') // as written, not the browser's absolute form
     setInputMode('link')
   }
 
@@ -667,6 +692,7 @@ export default function RichEditor({ value, onChange, placeholder, onUpload }) {
       )}
       {menu && (
         <div
+          ref={menuRef}
           className="context-menu"
           style={{ left: menu.x, top: menu.y }}
         >
